@@ -10,10 +10,10 @@ import { FollowUpPanel } from '@/components/followup-panel';
 import { NotesPanel } from '@/components/notes-panel';
 import { PersonCard } from '@/components/person-card';
 import { Button, Empty, ErrorNote, Loading, PageHead } from '@/components/ui';
-import { api, errorText, useAction } from '@/lib/api-client';
+import { api, errorText, useAction, useApi } from '@/lib/api-client';
 import { formatDate, formatTime } from '@/lib/format';
 import { googleCalendarUrl, videoPlatform } from '@/lib/links';
-import type { MeetingDetail } from '@/lib/types';
+import type { MeetingDetail, Status } from '@/lib/types';
 
 const TABS = [['brief', 'Brief'], ['people', 'Participants'], ['agenda', 'Agenda'], ['notes', 'Notes'], ['follow-up', 'Follow-up'], ['ask', 'Ask']];
 
@@ -24,6 +24,10 @@ export default function MeetingPage() {
   const [loadError, setLoadError] = useState('');
   const [tab, setTab] = useState('brief');
   const remove = useAction();
+  const calendar = useAction();
+  const [calendarLink, setCalendarLink] = useState<string>();
+  const status = useApi<Status>('status');
+  const google = status.data?.integrations.find((i) => i.id === 'gmail')?.connected ?? false;
 
   const reload = useCallback(
     () => api<MeetingDetail>(`meetings/${id}`).then(
@@ -76,12 +80,23 @@ export default function MeetingPage() {
     <>
       <PageHead title={meeting.title} sub={`${formatDate(meeting.date)} at ${formatTime(meeting)}, ${meeting.durationMinutes} minutes`}>
         {meeting.videoUrl && <a className="button primary" href={meeting.videoUrl} target="_blank" rel="noopener noreferrer">Join {videoPlatform(meeting.videoUrl)}</a>}
-        <a className="button secondary" href={googleCalendarUrl(meeting)} target="_blank" rel="noopener noreferrer">Add to Google Calendar</a>
+        {google ? (
+          <Button
+            busy={calendar.busy === 'event'}
+            busyLabel="Saving to Google"
+            onClick={() => calendar.run('event', async () => setCalendarLink((await api<{ link: string }>(`meetings/${id}/google/event`, { method: 'POST', body: {} })).link))}
+          >
+            {calendarLink === undefined ? 'Save to Google Calendar' : 'Saved to Google Calendar'}
+          </Button>
+        ) : (
+          <a className="button secondary" href={googleCalendarUrl(meeting)} target="_blank" rel="noopener noreferrer">Add to Google Calendar</a>
+        )}
         <Link className="button secondary" href={`/meetings/new?from=${id}`}>Schedule follow-up</Link>
         <Link className="button secondary" href={`/meetings/${id}/edit`}>Edit</Link>
         <Button variant="danger" onClick={destroy} busy={remove.busy === 'delete'}>Delete</Button>
       </PageHead>
-      <ErrorNote message={remove.error || loadError} />
+      <ErrorNote message={remove.error || calendar.error || loadError} />
+      {calendarLink && <p role="status"><a href={calendarLink} target="_blank" rel="noopener noreferrer">Open the calendar event</a></p>}
       <dl className="facts">
         <dt>Objective</dt><dd>{meeting.objective || <span className="muted">Not set</span>}</dd>
         {meeting.location && <><dt>Location</dt><dd>{meeting.location}</dd></>}
@@ -108,7 +123,7 @@ export default function MeetingPage() {
           {key === 'agenda' && <AgendaPanel meeting={meeting} onChange={(agenda) => patch({ agenda })} />}
           {key === 'notes' && <NotesPanel meeting={meeting} onChange={setMeeting} />}
           {key === 'ask' && <AskPanel meetingId={meeting.id} />}
-          {key === 'follow-up' && <FollowUpPanel meeting={meeting} onChange={(email) => patch({ email })} reload={reload} />}
+          {key === 'follow-up' && <FollowUpPanel google={google} meeting={meeting} onChange={(email) => patch({ email })} reload={reload} />}
         </div>
       ))}
     </>

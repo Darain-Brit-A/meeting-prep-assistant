@@ -7,11 +7,12 @@ import type { EmailDraft, MeetingDetail } from '@/lib/types';
 import { ActionList } from './action-list';
 import { Button, Empty, ErrorNote, Field } from './ui';
 
-export function FollowUpPanel({ meeting, onChange, reload }: { meeting: MeetingDetail; onChange: (email: EmailDraft) => void; reload: () => void }) {
+export function FollowUpPanel({ google, meeting, onChange, reload }: { google: boolean; meeting: MeetingDetail; onChange: (email: EmailDraft) => void; reload: () => void }) {
   const [draft, setDraft] = useState<EmailDraft | null>(meeting.email);
   const [saved, setSaved] = useState<EmailDraft | null>(meeting.email);
   const [description, setDescription] = useState('');
   const [copied, setCopied] = useState(false);
+  const [drafted, setDrafted] = useState(false);
   const email = useAction();
   const add = useAction();
   const dirty = JSON.stringify(draft) !== JSON.stringify(saved);
@@ -41,6 +42,7 @@ export function FollowUpPanel({ meeting, onChange, reload }: { meeting: MeetingD
     onChange: (e: { target: { value: string } }) => {
       setDraft({ ...draft!, [key]: e.target.value });
       setCopied(false);
+      setDrafted(false);
     },
   });
 
@@ -90,6 +92,16 @@ export function FollowUpPanel({ meeting, onChange, reload }: { meeting: MeetingD
           <div className="row">
             <Button variant="primary" onClick={save} busy={email.busy === 'save'} busyLabel="Saving" disabled={!dirty}>Save draft</Button>
             <a className="button secondary" href={gmailComposeUrl(draft)} target="_blank" rel="noopener noreferrer">Open in Gmail</a>
+            {google && (
+              <Button
+                disabled={dirty}
+                busy={email.busy === 'draft'}
+                busyLabel="Saving to Gmail"
+                onClick={() => email.run('draft', async () => { await api(`meetings/${meeting.id}/google/draft`, { method: 'POST', body: {} }); setDrafted(true); })}
+              >
+                {drafted ? 'In Gmail drafts' : 'Put in Gmail drafts'}
+              </Button>
+            )}
             <a className="button secondary" href={mailtoUrl(draft)}>Open in mail app</a>
             <Button onClick={() => email.run('copy', async () => { await navigator.clipboard.writeText(`${draft.subject}\n\n${draft.body}`); setCopied(true); })}>
               {copied ? 'Copied' : 'Copy text'}

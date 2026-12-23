@@ -5,6 +5,7 @@ import * as ai from './ai/features';
 import { getDb } from './db';
 import { AppError } from './errors';
 import { agendaIcs, agendaText } from './export';
+import * as google from './google';
 import { importIcs } from './import';
 import { integrations } from './integrations';
 import * as repo from './repo';
@@ -12,6 +13,8 @@ import * as S from './schemas';
 
 interface Context {
   db: DatabaseSync;
+  /** How the browser addressed this app, e.g. http://localhost:3000. */
+  origin: string;
   id: number;
   query: URLSearchParams;
   body: <T>(schema: z.ZodType<T>) => Promise<T>;
@@ -41,9 +44,9 @@ const exclusive = (name: string, run: Handler): Handler => async (context) => {
 };
 
 const routes: Record<string, Handler> = {
-  'GET status': () => {
+  'GET status': ({ db }) => {
     const { model, effort, credential } = aiConfig();
-    return { ai: { model, effort, credential }, integrations: integrations() };
+    return { ai: { model, effort, credential }, integrations: integrations(db) };
   },
 
   'GET export': ({ db }) =>
@@ -60,6 +63,16 @@ const routes: Record<string, Handler> = {
       'application/json',
       'meeting-prep-data.json',
     ),
+
+  'GET google/connect': ({ origin }) => Response.redirect(google.consentUrl(origin), 302),
+  'GET google/callback': async ({ db, origin, query }) => {
+    const ok = await google.finishSignIn(db, query.get('state') ?? '', query.get('code') ?? '');
+    return Response.redirect(`${origin}/integrations?google=${ok ? 'connected' : 'failed'}`, 302);
+  },
+  'POST google/disconnect': ({ db }) => google.disconnect(db),
+  'POST google/calendar/import': exclusive('google-import', ({ db }) => google.importCalendar(db)),
+  'POST meetings/:id/google/event': exclusive('google-event', ({ db, id }) => google.saveEvent(db, id)),
+  'POST meetings/:id/google/draft': exclusive('google-draft', ({ db, id }) => google.createDraft(db, id)),
 
   'POST import/ics': async ({ db, body }) => importIcs(db, (await body(S.icsImport)).content),
 
@@ -180,7 +193,8 @@ export async function handleApi(request: Request): Promise<Response> {
     const handler = routes[`${request.method} ${parts.join('/')}`];
     if (!handler) throw new AppError(404, 'NOT_FOUND', 'No such endpoint.');
     const result = await handler({
-      db: getDb(), id, query: url.searchParams, body: (schema) => readBody(request, schema),
+      db: getDb(), id, query: url.searchParams,
+      origin: `${url.protocol}//${request.headers.get('host') ?? url.host}`, body: (schema) => readBody(request, schema),
     });
     if (result instanceof Response) return result; // file downloads
     return Response.json({ data: result ?? null }, { status: request.method === 'POST' ? 201 : 200 });

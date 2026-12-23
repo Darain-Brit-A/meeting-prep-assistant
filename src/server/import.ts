@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { parseIcs } from '@/lib/ics';
+import { parseIcs, type IcsEvent } from '@/lib/ics';
 import { transaction } from './db';
 import { AppError } from './errors';
 import * as repo from './repo';
@@ -14,6 +14,10 @@ export function importIcs(db: DatabaseSync, content: string) {
   if (events.length > MAX_EVENTS) {
     throw new AppError(422, 'TOO_MANY_EVENTS', `That file has ${events.length} events. Import at most ${MAX_EVENTS} at a time.`);
   }
+  return importEvents(db, events);
+}
+
+export function importEvents(db: DatabaseSync, events: IcsEvent[]) {
   return transaction(db, () => {
     const people = new Map(repo.listParticipants(db).filter((p) => p.email).map((p) => [p.email.toLowerCase(), p.id]));
     let created = 0;
