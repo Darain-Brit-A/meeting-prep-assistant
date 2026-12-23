@@ -1,7 +1,8 @@
 # Meeting Prep Assistant
 
 A local workspace for preparing meetings: AI briefs, participant profiles, timed agendas, notes and
-transcript summaries, action items and editable follow-up emails.
+transcript summaries, action items, follow-up emails, questions about past meetings, calendar import,
+optional Google Calendar and Gmail drafts, and optional password protection.
 
 ## Quick start
 
@@ -37,8 +38,13 @@ $env:ANTHROPIC_BASE_URL='http://127.0.0.1:4010'; $env:ANTHROPIC_API_KEY='fake'; 
 2. **Brief**: purpose, background, previous discussions, talking points, questions, challenges, outcomes, next steps. Editable and downloadable; lines you change lose their source label.
 3. **Participants**: record what you know; get a summary and suggested topics.
 4. **Agenda**: generate, edit, reorder, then export as Markdown or `.ics`.
-5. **Notes**: paste notes or a transcript; extract a summary, decisions and action items.
+5. **Notes**: paste notes or a transcript, or upload a `.txt`, `.vtt` or `.srt` file; extract a summary, decisions and action items.
 6. **Follow-up**: track actions and draft an email. Open it in Gmail or your mail app; the app never sends anything.
+
+7. **Ask**: ask a question about a meeting and its history. Quotes are checked against your records; nothing is saved.
+
+On **Calendar**, **Import .ics** adds meetings and guests from an exported calendar or invitation. Events already
+imported are skipped. Repeating events come in once, on their first date.
 
 **Schedule follow-up** on a meeting starts a new one with the same people. **Settings** downloads all your data as JSON.
 
@@ -53,6 +59,20 @@ The Workspace, Calendar, History and Action items pages give the overview.
 - Participant summaries keep only points backed by a real quote. The app never looks people up.
 - Decisions and actions without a matching quote are flagged "check it".
 
+## Google Calendar and Gmail (optional)
+
+1. In [Google Cloud Console](https://console.cloud.google.com/), create a project and enable the Google Calendar
+   API and the Gmail API.
+2. Set up the OAuth consent screen and add yourself as a test user.
+3. Create an OAuth client of type **Desktop app**.
+4. Put its ID and secret in `.env.local` as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, restart, then choose
+   **Connect Google** in Settings.
+
+You can then import the next 30 days (at most 100 events), save a meeting to your calendar (no guests are added,
+so nobody is emailed) and put a saved follow-up in your Gmail drafts. The app never sends mail, although Google's
+`gmail.compose` permission would technically allow it. **Disconnect** removes and revokes the sign-in.
+While the consent screen is in testing mode, Google ends the sign-in after about a week; connect again.
+
 ## Configuration
 
 | Variable | Default | Purpose |
@@ -62,6 +82,8 @@ The Workspace, Calendar, History and Action items pages give the overview.
 | `AI_EFFORT` | `medium` | `low` to `max`, or `none` for models without effort (e.g. Haiku 4.5) |
 | `AI_MAX_TOKENS` | `16000` | Output limit per request |
 | `AI_FALLBACKS` | `on` | Server-side refusal fallbacks on supported models |
+| `APP_PASSWORD` | | Require this password before any data is shown |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | | Enables the Google connection |
 | `DATABASE_PATH` | `./data/meetings.db` | SQLite file. Back it up by copying it while the app is stopped |
 | `ALLOWED_HOSTS` | | Extra host names allowed to call the API |
 
@@ -73,8 +95,10 @@ The Workspace, Calendar, History and Action items pages give the overview.
 
 ## Security and privacy
 
-- There is **no login**. The server listens on 127.0.0.1 only. Do not expose it to a network without adding
-  authentication in front of it.
+- The server listens on 127.0.0.1 only. There is no password unless you set `APP_PASSWORD`. It is one shared
+  password, not user accounts: sessions last seven days, and ten wrong guesses block sign-in for 15 minutes.
+  To reach the app over a network, also put it behind HTTPS and list the host name in `ALLOWED_HOSTS`.
+- The Google sign-in token is stored unencrypted in the database. It is not part of the data download.
 - API requests with another host name or from another site are refused.
 - A Content-Security-Policy is set, request bodies are capped at 4 MB, and one AI generation per item runs at a time.
 - Data is stored unencrypted in the SQLite file.
@@ -82,8 +106,8 @@ The Workspace, Calendar, History and Action items pages give the overview.
 
 ## Limitations
 
-- Google Calendar, Gmail and video platforms are **not connected**; there is no OAuth sync. See
-  [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#integrations).
-- Times have no time zone; they mean the local time of whoever reads them.
+- The Google connection is tested against a stand-in, not yet against a real Google account.
+- Google sync is on demand, not automatic. Zoom, Teams and other video platforms are not connected.
+- Invitations that use Windows time zone names (some Outlook files) are read as your local time.
 - Built for one person's workload: lists are not paginated.
-- The automated tests use the fake API, so they do not judge the quality of real model output.
+- The automated tests use fake services, so they do not judge the quality of real model output.

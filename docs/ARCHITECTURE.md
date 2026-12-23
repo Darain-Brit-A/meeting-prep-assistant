@@ -19,6 +19,12 @@ Writes need `Content-Type: application/json` when they carry a body.
 | Method and path | Purpose |
 |---|---|
 | `GET /api/status` | Model settings and integration state |
+| `POST /api/login`, `POST /api/logout` | Password sessions (only when `APP_PASSWORD` is set) |
+| `POST /api/import/ics` | Create meetings from a calendar file |
+| `POST /api/meetings/:id/ask` | Answer a question from the records |
+| `GET /api/google/connect`, `GET /api/google/callback`, `POST /api/google/disconnect` | Google sign-in |
+| `POST /api/google/calendar/import` | Import the next 30 days |
+| `POST /api/meetings/:id/google/event`, `.../google/draft` | Save to Google Calendar, create a Gmail draft |
 | `GET /api/meetings?q=` , `POST /api/meetings` | List/search, create |
 | `GET`/`PATCH`/`DELETE /api/meetings/:id` | Full detail, edit, delete |
 | `POST`/`PUT /api/meetings/:id/brief` | Generate, edit (only unchanged lines keep a source label) |
@@ -35,7 +41,7 @@ Writes need `Content-Type: application/json` when they carry a body.
 ## Data
 
 `participants`, `meetings`, `meeting_participants`, `briefs`, `agenda_items`, `notes`, `decisions`,
-`action_items`, `emails`. Child rows cascade when a meeting is deleted. Schema changes are appended to
+`action_items`, `emails`, `connections` (OAuth refresh token). Child rows cascade when a meeting is deleted. Schema changes are appended to
 `MIGRATIONS` in `src/server/db.ts` and tracked with `PRAGMA user_version`.
 
 ## AI design
@@ -50,13 +56,15 @@ Writes need `Content-Type: application/json` when they carry a body.
 
 ## Integrations
 
-`src/server/integrations.ts` reports each service's state. Today every one is `connected: false` and offers
-hand-offs that need no account access (`src/lib/links.ts`).
+`src/server/google.ts` is the whole Google connection: authorisation code flow with PKCE and a single-use
+`state`, scopes `calendar.events` and `gmail.compose`, refresh token in `connections`, access token held in
+memory, responses validated with zod. `integrations.ts` reports `connected: true` only while a token is stored;
+a token Google rejects is deleted. `GOOGLE_BASE_URL` points every call at a stand-in for tests.
 
-To add real sync:
+Zoom, Meet and Teams meeting creation is not built; each needs its own app registration. Video links are
+stored and recognised only.
 
-1. Register an OAuth client; keep its ID and secret in server environment variables.
-2. Add connect and callback routes with a `state` check; store tokens server side (encrypt them).
-3. Request narrow scopes (Calendar events; Gmail drafts).
-4. Report `connected: true` only while a stored token works.
-5. Zoom, Meet and Teams meeting creation needs each platform's own app registration.
+## Times
+
+A meeting stores a wall-clock date and time plus an optional IANA zone. `src/lib/time.ts` converts to an
+instant for calendar files, Google events and "is it past". Without a zone the time means the reader's own.
