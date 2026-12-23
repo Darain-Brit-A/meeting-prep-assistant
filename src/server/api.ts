@@ -2,6 +2,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
 import { aiConfig } from './ai/client';
 import * as ai from './ai/features';
+import * as auth from './auth';
 import { getDb } from './db';
 import { AppError } from './errors';
 import { agendaIcs, agendaText } from './export';
@@ -15,6 +16,7 @@ interface Context {
   db: DatabaseSync;
   /** How the browser addressed this app, e.g. http://localhost:3000. */
   origin: string;
+  request: Request;
   id: number;
   query: URLSearchParams;
   body: <T>(schema: z.ZodType<T>) => Promise<T>;
@@ -44,9 +46,12 @@ const exclusive = (name: string, run: Handler): Handler => async (context) => {
 };
 
 const routes: Record<string, Handler> = {
+  'POST login': async ({ request, body }) => auth.login(request, (await body(S.loginPost)).password),
+  'POST logout': ({ request }) => auth.logout(request),
+
   'GET status': ({ db }) => {
     const { model, effort, credential } = aiConfig();
-    return { ai: { model, effort, credential }, integrations: integrations(db) };
+    return { ai: { model, effort, credential }, integrations: integrations(db), passwordRequired: auth.passwordRequired() };
   },
 
   'GET export': ({ db }) =>
@@ -129,7 +134,7 @@ const routes: Record<string, Handler> = {
 };
 
 /**
- * The app has no login, so it only answers requests addressed to a local host name
+ * With or without a password, only requests addressed to a local host name are answered
  * (blocks DNS rebinding) and refuses cross-site writes (blocks CSRF).
  */
 function assertLocalRequest(request: Request) {
@@ -190,10 +195,14 @@ export async function handleApi(request: Request): Promise<Response> {
       id = Number(parts[1]);
       parts[1] = ':id';
     }
-    const handler = routes[`${request.method} ${parts.join('/')}`];
+    const route = `${request.method} ${parts.join('/')}`;
+    if (route !== 'POST login' && !auth.signedIn(request)) {
+      throw new AppError(401, 'SIGN_IN', 'Sign in to continue.');
+    }
+    const handler = routes[route];
     if (!handler) throw new AppError(404, 'NOT_FOUND', 'No such endpoint.');
     const result = await handler({
-      db: getDb(), id, query: url.searchParams,
+      db: getDb(), request, id, query: url.searchParams,
       origin: `${url.protocol}//${request.headers.get('host') ?? url.host}`, body: (schema) => readBody(request, schema),
     });
     if (result instanceof Response) return result; // file downloads

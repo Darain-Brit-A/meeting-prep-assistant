@@ -121,6 +121,7 @@ export interface MeetingDetail extends Meeting {
 }
 
 export interface Status {
+  passwordRequired: boolean;
   ai: { model: string; effort: string; credential: 'api-key' | 'auth-token' | 'not-detected' };
   integrations: { id: string; name: string; connected: boolean; configurable: boolean; detail: string; available: string[] }[];
 }

@@ -119,3 +119,5 @@ export const briefPut = z.object({
 export const icsImport = z.object({ content: z.string().max(2_000_000, 'Calendar files are limited to 2 MB.') });
 
 export const askPost = z.object({ question: z.string().trim().min(1, 'Type a question.').max(1000) });
+
+export const loginPost = z.object({ password: z.string().max(500) });

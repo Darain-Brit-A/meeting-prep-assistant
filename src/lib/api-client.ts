@@ -2,6 +2,15 @@
 
 import { useCallback, useEffect, useState } from 'react';
 
+// A request can fail before the gate has subscribed, so the fact is remembered.
+let signInNeeded = false;
+const listeners = new Set<() => void>();
+export function onSignInNeeded(listener: () => void) {
+  listeners.add(listener);
+  if (signInNeeded) listener();
+  return () => void listeners.delete(listener);
+}
+
 export async function api<T>(path: string, options: { method?: string; body?: unknown } = {}): Promise<T> {
   let response: Response;
   try {
@@ -14,6 +23,10 @@ export async function api<T>(path: string, options: { method?: string; body?: un
     throw new Error('Could not reach the app server. Check that it is still running.');
   }
   const json = await response.json().catch(() => null);
+  if (json?.error?.code === 'SIGN_IN') {
+    signInNeeded = true;
+    listeners.forEach((listener) => listener());
+  }
   if (!response.ok) throw new Error(json?.error?.message ?? `Request failed (${response.status}).`);
   return json.data as T;
 }

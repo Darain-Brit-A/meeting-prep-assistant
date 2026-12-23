@@ -169,3 +169,5 @@ mark { background: linear-gradient(transparent 12%, var(--marker) 12% 92%, trans
   .day .long { display: inline; }
   .next > div:last-child { align-items: flex-start; }
 }
+
+.sign-in { max-width: 22rem; margin: 4rem auto; }

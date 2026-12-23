@@ -5,6 +5,7 @@ import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { ClientOnly } from '@/components/client-only';
 import { Nav } from '@/components/nav';
+import { SignInGate } from '@/components/sign-in';
 
 export const metadata: Metadata = {
   title: 'Meeting Prep',
@@ -16,7 +17,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html lang="en">
       <body>
         <Nav />
-        <main><ClientOnly>{children}</ClientOnly></main>
+        <main><ClientOnly><SignInGate>{children}</SignInGate></ClientOnly></main>
       </body>
     </html>
   );

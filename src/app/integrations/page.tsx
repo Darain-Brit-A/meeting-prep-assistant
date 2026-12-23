@@ -60,6 +60,9 @@ export default function Settings() {
           <h2>Your data</h2>
           <p>Everything is stored in one SQLite file on this computer.</p>
           <p><a className="button secondary" href="/api/export" download>Download all data</a></p>
+          {status.data.passwordRequired && (
+            <p><Button onClick={async () => { await api('logout', { method: 'POST', body: {} }); window.location.reload(); }}>Sign out</Button></p>
+          )}
           <h2>Integrations</h2>
           {result === 'failed' && <ErrorNote message="Google sign-in did not finish. Try connecting again." />}
           <div className="cards">
