@@ -30,7 +30,7 @@ test('adds a person and creates and edits a meeting', async () => {
   await expect(page.getByRole('link', { name: 'Sample Person' })).toBeVisible();
 
   await page.goto('/meetings/new');
-  await page.getByLabel('Title').fill('Roadmap review');
+  await page.getByLabel('Title', { exact: true }).fill('Roadmap review');
   await page.getByLabel('Date').fill('2030-01-10');
   await page.getByLabel('Objective').fill('Agree the three Q1 priorities');
   await page.getByRole('checkbox', { name: 'Sample Person' }).check();
@@ -38,7 +38,7 @@ test('adds a person and creates and edits a meeting', async () => {
   await expect(page.getByRole('heading', { name: 'Roadmap review' })).toBeVisible();
 
   await page.getByRole('link', { name: 'Edit', exact: true }).click();
-  await page.getByLabel('Title').fill('Roadmap decision');
+  await page.getByLabel('Title', { exact: true }).fill('Roadmap decision');
   await page.getByRole('button', { name: 'Save changes' }).click();
   await expect(page.getByRole('heading', { name: 'Roadmap decision' })).toBeVisible();
 });
@@ -97,7 +97,9 @@ test('tabs work from the keyboard and unsaved edits are protected', async () => 
 
 test('schedules a follow-up meeting with the same people', async () => {
   await page.getByRole('link', { name: 'Schedule follow-up' }).click();
-  await expect(page.getByLabel('Title')).toHaveValue('Follow-up: Roadmap decision');
+  // Wait for the new page: the agenda fields on the old one are also labelled "... title".
+  await expect(page.getByRole('heading', { name: 'Schedule a follow-up' })).toBeVisible();
+  await expect(page.getByLabel('Title', { exact: true })).toHaveValue('Follow-up: Roadmap decision');
   await expect(page.getByRole('checkbox', { name: 'Sample Person' })).toBeChecked();
 });
 
