@@ -1,0 +1,12 @@
+node_modules/
+.next/
+data/
+coverage/
+*.db
+*.db-*
+.env
+.env.*
+!.env.example
+*.tsbuildinfo
+next-env.d.ts
+.claude/settings.local.json
