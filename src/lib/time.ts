@@ -28,3 +28,13 @@ export function zonedToUtc(date: string, time: string, zone: string): Date {
   const guess = wall - offsetAt(wall, zone) * 60_000;
   return new Date(wall - offsetAt(guess, zone) * 60_000);
 }
+
+/** `today`, or the first day after it on which `time` in `zone` is still to come. */
+export function nextDate(today: string, time: string, zone: string, now = new Date()): string {
+  let date = today;
+  // Two days covers any gap between this computer's date and the meeting's time zone.
+  for (let day = 0; day < 2 && zonedToUtc(date, time, zone) <= now; day++) {
+    date = new Date(Date.parse(`${date}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+  }
+  return date;
+}

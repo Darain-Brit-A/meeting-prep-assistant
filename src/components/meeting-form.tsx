@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { api, useAction, useApi, useUnsavedWarning } from '@/lib/api-client';
 import { localZone, todayIso } from '@/lib/format';
+import { nextDate } from '@/lib/time';
 import type { Meeting, MeetingDetail, Participant } from '@/lib/types';
 import { Button, ErrorNote, Field } from './ui';
 
@@ -17,7 +18,7 @@ export function MeetingForm({ meeting, from }: { meeting?: MeetingDetail; from?:
   const add = useAction();
   const [form, setForm] = useState({
     title: meeting?.title ?? (from ? `Follow-up: ${from.title}`.slice(0, 200) : ''),
-    date: meeting?.date ?? todayIso(),
+    date: meeting?.date ?? nextDate(todayIso(), seed?.time ?? '10:00', seed?.timezone ?? localZone()),
     time: seed?.time ?? '10:00',
     durationMinutes: String(seed?.durationMinutes ?? 30),
     objective: meeting?.objective ?? '',

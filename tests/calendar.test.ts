@@ -72,6 +72,17 @@ describe('calendar import', () => {
     expect((await call<Participant[]>('GET', 'participants')).data.map((p) => p.name)).toEqual(['Samantha']);
   });
 
+  it('counts entries it cannot read apart from ones already imported', async () => {
+    const content = `${invite}\r\nBEGIN:VEVENT\r\nUID:broken\r\nDTSTART:not-a-date\r\nEND:VEVENT`;
+    expect((await call('POST', 'import/ics', { content })).data).toMatchObject({ created: 1, skipped: 0, unreadable: 1 });
+    expect((await call('POST', 'import/ics', { content })).data).toMatchObject({ created: 0, skipped: 1, unreadable: 1 });
+  });
+
+  it('says when every entry is unreadable', async () => {
+    const content = 'BEGIN:VEVENT\r\nDTSTART:not-a-date\r\nEND:VEVENT';
+    expect((await call('POST', 'import/ics', { content })).error.code).toBe('UNREADABLE_EVENTS');
+  });
+
   it('says when a file holds no events', async () => {
     expect((await call('POST', 'import/ics', { content: 'hello' })).error.code).toBe('NO_EVENTS');
   });
@@ -84,6 +95,6 @@ describe('calendar files with bad entries', () => {
       'BEGIN:VEVENT', 'UID:good', 'DTSTART:20300101T100000', 'ATTENDEE:mailto:@nowhere', 'END:VEVENT',
     ].join('\r\n');
     const { data } = await call('POST', 'import/ics', { content });
-    expect(data).toMatchObject({ created: 1, skipped: 1 });
+    expect(data).toMatchObject({ created: 1, skipped: 0, unreadable: 1 });
   });
 });

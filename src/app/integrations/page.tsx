@@ -21,8 +21,9 @@ function GoogleControls({ configurable, connected, onChange }: { configurable: b
   // eslint-disable-next-line @next/next/no-location-assign-relative-destination
   if (!connected) return <p><Button variant="primary" onClick={() => { window.location.href = '/api/google/connect'; }}>Connect Google</Button></p>;
   const importEvents = () => action.run('import', async () => {
-    const result = await api<{ created: number; skipped: number }>('google/calendar/import', { method: 'POST', body: {} });
-    setMessage(`Imported ${result.created}, skipped ${result.skipped} already here.`);
+    const result = await api<{ created: number; skipped: number; unreadable: number }>('google/calendar/import', { method: 'POST', body: {} });
+    setMessage(`Imported ${result.created}, skipped ${result.skipped} already here` +
+      (result.unreadable ? `, could not read ${result.unreadable}` : '') + '.');
   });
   const disconnect = () => action.run('disconnect', async () => {
     await api('google/disconnect', { method: 'POST', body: {} });

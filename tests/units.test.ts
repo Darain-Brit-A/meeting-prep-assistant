@@ -1,3 +1,4 @@
+import { nextDate } from '@/lib/time';
 import { describe, expect, it } from 'vitest';
 import { gmailComposeUrl, googleCalendarUrl, toIcs, videoPlatform } from '@/lib/links';
 import { isPast, monthGrid } from '@/lib/format';
@@ -45,6 +46,12 @@ describe('helpers', () => {
     const items = Array.from({ length: 8 }, (_, i) => ({ title: `${i}`, description: '', owner: '', durationMinutes: i }));
     expect(fitDurations(items, 45).reduce((s, i) => s + i.durationMinutes, 0)).toBe(45);
     expect(fitDurations(items, 5).map((i) => i.durationMinutes)).toEqual([1, 1, 1, 1, 1]);
+  });
+  it('pre-fills a date whose time has not passed yet', () => {
+    const now = new Date('2030-12-31T12:00:00Z');
+    expect(nextDate('2030-12-31', '13:00', 'UTC', now)).toBe('2030-12-31');
+    expect(nextDate('2030-12-31', '10:00', 'UTC', now)).toBe('2031-01-01');
+    expect(nextDate('2030-12-31', '17:00', 'Asia/Kolkata', now)).toBe('2031-01-01');
   });
   it('shows the whole sentence a quote came from', () => {
     expect(findQuote('Ship  on FRIDAY', ['Agreed. We ship on friday. Then rest.'])).toBe('We ship on friday.');

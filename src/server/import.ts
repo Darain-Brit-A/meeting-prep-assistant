@@ -10,11 +10,17 @@ const MAX_EVENTS = 200;
 /** Creates meetings from a calendar file. Events already imported (same UID) are skipped. */
 export function importIcs(db: DatabaseSync, content: string) {
   const events = parseIcs(content);
+  // Entries with no readable start never come out of the parser, so count them here.
+  const dropped = (content.match(/^BEGIN:VEVENT\r?$/gm)?.length ?? 0) - events.length;
+  if (!events.length && dropped > 0) {
+    throw new AppError(422, 'UNREADABLE_EVENTS', 'None of the events in that file could be read. Their start dates are missing or invalid.');
+  }
   if (!events.length) throw new AppError(422, 'NO_EVENTS', 'No events were found. Choose an .ics calendar file.');
   if (events.length > MAX_EVENTS) {
     throw new AppError(422, 'TOO_MANY_EVENTS', `That file has ${events.length} events. Import at most ${MAX_EVENTS} at a time.`);
   }
-  return importEvents(db, events);
+  const result = importEvents(db, events);
+  return { ...result, unreadable: result.unreadable + dropped };
 }
 
 export function importEvents(db: DatabaseSync, events: IcsEvent[]) {
@@ -22,6 +28,7 @@ export function importEvents(db: DatabaseSync, events: IcsEvent[]) {
     const people = new Map(repo.listParticipants(db).filter((p) => p.email).map((p) => [p.email.toLowerCase(), p.id]));
     let created = 0;
     let skipped = 0;
+    let unreadable = 0;
     for (const event of events) {
       if (event.uid && db.prepare('SELECT 1 FROM meetings WHERE external_id = ?').get(event.uid)) {
         skipped++;
@@ -39,7 +46,7 @@ export function importEvents(db: DatabaseSync, events: IcsEvent[]) {
       });
       // One impossible date must not lose the rest of the file.
       if (!fields.success) {
-        skipped++;
+        unreadable++;
         continue;
       }
       const participantIds = event.attendees.slice(0, 100).flatMap((attendee) => {
@@ -60,6 +67,6 @@ export function importEvents(db: DatabaseSync, events: IcsEvent[]) {
       db.prepare('UPDATE meetings SET external_id = ? WHERE id = ?').run(event.uid, id);
       created++;
     }
-    return { created, skipped, recurring: events.filter((e) => e.recurring).length };
+    return { created, skipped, unreadable, recurring: events.filter((e) => e.recurring).length };
   });
 }

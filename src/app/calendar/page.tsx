@@ -17,12 +17,13 @@ export default function Calendar() {
     if (!chosen) return;
     setImported('');
     upload.run('import', async () => {
-      const result = await api<{ created: number; skipped: number; recurring: number }>('import/ics', {
+      const result = await api<{ created: number; skipped: number; unreadable: number; recurring: number }>('import/ics', {
         method: 'POST', body: { content: await chosen.text() },
       });
       setImported(
         `Imported ${result.created} meeting${result.created === 1 ? '' : 's'}` +
           (result.skipped ? `, skipped ${result.skipped} already imported` : '') +
+          (result.unreadable ? `, could not read ${result.unreadable}` : '') +
           (result.recurring ? '. Repeating events were imported once, on their first date' : '') + '.',
       );
       meetings.reload();
