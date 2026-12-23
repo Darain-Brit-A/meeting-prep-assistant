@@ -17,6 +17,8 @@ function GoogleControls({ configurable, connected, onChange }: { configurable: b
   if (!configurable) {
     return <p className="muted">To connect, add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET to .env.local and restart. The README lists the steps.</p>;
   }
+  // A full page load, not a router push: this API route redirects to Google.
+  // eslint-disable-next-line @next/next/no-location-assign-relative-destination
   if (!connected) return <p><Button variant="primary" onClick={() => { window.location.href = '/api/google/connect'; }}>Connect Google</Button></p>;
   const importEvents = () => action.run('import', async () => {
     const result = await api<{ created: number; skipped: number }>('google/calendar/import', { method: 'POST', body: {} });
