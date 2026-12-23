@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { gmailComposeUrl, googleCalendarUrl, toIcs, videoPlatform } from '@/lib/links';
 import { isPast, monthGrid } from '@/lib/format';
 import type { Meeting, Participant } from '@/lib/types';
-import { fitDurations, isQuoted, matchParticipant } from '@/server/ai/features';
+import { fitDurations, findQuote, matchParticipant } from '@/server/ai/features';
 import { openDatabase } from '@/server/db';
 
 const meeting: Meeting = {
@@ -46,11 +46,32 @@ describe('helpers', () => {
     expect(fitDurations(items, 45).reduce((s, i) => s + i.durationMinutes, 0)).toBe(45);
     expect(fitDurations(items, 5).map((i) => i.durationMinutes)).toEqual([1, 1, 1, 1, 1]);
   });
-  it('checks quotes and assignees strictly', () => {
-    expect(isQuoted('Ship  on FRIDAY', ['We ship on friday.'])).toBe(true);
-    expect(isQuoted('CTO', ['CTO'])).toBe(true);
-    expect(isQuoted('with', ['A long note with words'])).toBe(false);
-    expect(isQuoted('', ['anything'])).toBe(false);
+  it('shows the whole sentence a quote came from', () => {
+    expect(findQuote('Ship  on FRIDAY', ['Agreed. We ship on friday. Then rest.'])).toBe('We ship on friday.');
+    expect(findQuote('CTO', ['CTO'])).toBe('CTO');
+    expect(findQuote('the budget for next year', ['Items:\nSam presents the budget for next year on Monday\nLunch'])).toBe(
+      'Sam presents the budget for next year on Monday',
+    );
+  });
+  it('rejects a quote that cuts a "not" off its sentence', () => {
+    for (const record of [
+      'We have not approved the budget.',
+      "We haven't approved the budget.",
+      'We never approved the budget.',
+      'The board unapproved the budget.',
+    ]) {
+      expect(findQuote('approved the budget', [record]), record).toBe('');
+    }
+    expect(findQuote('not approved the budget', ['We have not approved the budget.'])).toBe('We have not approved the budget.');
+    expect(findQuote('approved the budget', ['We have not approved the budget.', 'Board approved the budget.'])).toBe(
+      'Board approved the budget.',
+    );
+  });
+  it('ignores fragments too short to mean anything', () => {
+    expect(findQuote('with', ['A long note with words'])).toBe('');
+    expect(findQuote('', ['anything'])).toBe('');
+  });
+  it('matches assignees strictly', () => {
     const people = [{ id: 1, name: 'Sam Lee' }, { id: 2, name: 'Sam Roy' }] as Participant[];
     expect(matchParticipant('Sam', people)).toBeNull();
     expect(matchParticipant('sam roy', people)?.id).toBe(2);

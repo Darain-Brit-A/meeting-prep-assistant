@@ -54,7 +54,9 @@ The Workspace, Calendar, History and Action items pages give the overview.
 
 - **Highlighted** words are copied from what you typed (at least 12 characters, or a whole field). The server
   confirms they occur there; earlier AI summaries do not count. The sentence beside a quote is still AI wording,
-  so check that it follows.
+  so check that it follows. The whole sentence
+  around a quote is shown, and a quote that leaves a "not", "never" or similar behind in that sentence is
+  refused (English only; a denial in the next sentence is not caught).
 - **Dotted underline** marks a suggestion.
 - **Previous discussions** are listed only when quoted from the notes, transcript or your own actions of an
   earlier meeting. Very long ones are shortened to 40,000 characters each, mostly keeping the end.

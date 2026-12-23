@@ -9,14 +9,42 @@ import { agendaSchema, answerSchema, briefSchema, emailSchema, insightsSchema, s
 
 const normalise = (value: string) => value.toLowerCase().replace(/[\s"'“”‘’]+/g, ' ').trim();
 
+// English only. "haven't" arrives here as "haven t".
+const NEGATION = /\b(not|no|never|none|nor|neither|nobody|nothing|without|cannot|unable|hardly|refused|declined|rejected)\b|[a-z]n t\b/;
+const LETTER = /[\p{L}\p{N}]/u;
+
 /**
- * True only when the quote is a whole value the user entered (such as a job title), or a
- * passage of at least 12 characters inside one. Shorter fragments match almost anything.
+ * The record behind a quote: the whole sentence (or sentences) it came from, so nothing
+ * that changes its meaning is hidden. '' when the quote is not there, or when the rest of
+ * its sentence holds a "not" that the quote left out. A quote is a whole value the user
+ * entered (such as a job title), or at least 12 characters: shorter ones match anything.
  */
-export function isQuoted(evidence: string, facts: string[]): boolean {
+export function findQuote(evidence: string, facts: string[]): string {
   const quote = normalise(evidence);
-  if (quote.length < 2) return false;
-  return facts.map(normalise).some((fact) => fact === quote || (quote.length >= 12 && fact.includes(quote)));
+  if (quote.length < 2) return '';
+  const whole = facts.find((fact) => normalise(fact) === quote);
+  if (whole !== undefined) return whole.trim();
+  if (quote.length < 12) return '';
+  for (const fact of facts) {
+    const sentences = fact.split(/(?<=[.!?])\s+|\n+/).map((s) => s.trim()).filter((s) => normalise(s));
+    const plain = sentences.map(normalise);
+    const joined = plain.join(' ');
+    for (let at = joined.indexOf(quote); at !== -1; at = joined.indexOf(quote, at + 1)) {
+      const to = at + quote.length;
+      // "approved" must not match inside "unapproved".
+      const cutsWord = (i: number) => LETTER.test(joined.charAt(i - 1)) && LETTER.test(joined.charAt(i));
+      if (cutsWord(at) || cutsWord(to)) continue;
+      let first = 0;
+      let begin = 0;
+      while (begin + plain[first].length < at) begin += plain[first++].length + 1;
+      let last = first;
+      let finish = begin + plain[first].length;
+      while (finish < to) finish += plain[++last].length + 1;
+      const rest = `${joined.slice(begin, at)} | ${joined.slice(to, finish)}`;
+      if (!NEGATION.test(rest)) return sentences.slice(first, last + 1).join(' ');
+    }
+  }
+  return '';
 }
 
 const personFacts = (p: Participant) => [p.name, p.jobTitle, p.organization, p.background, p.notes];
@@ -103,8 +131,9 @@ export async function generateBrief(db: DatabaseSync, meetingId: number) {
   // One line per point, so the line-based editor round-trips every item unchanged.
   const check = (i: BriefItem): BriefItem => {
     const text = i.text.replace(/\s+/g, ' ').trim().slice(0, 5000);
-    return i.basis === 'provided' && isQuoted(i.evidence, facts)
-      ? { text, basis: 'provided', evidence: i.evidence }
+    const evidence = i.basis === 'provided' ? findQuote(i.evidence, facts) : '';
+    return evidence
+      ? { text, basis: 'provided', evidence }
       : { text, basis: 'suggested', evidence: '' };
   };
   const list = (items: BriefItem[]) => items.map(check).filter((i) => i.text).slice(0, 100);
@@ -113,8 +142,9 @@ export async function generateBrief(db: DatabaseSync, meetingId: number) {
     purpose: purpose.text ? purpose : { text: meeting.title, basis: 'suggested', evidence: '' },
     background: list(data.background),
     // A quote from today's objective or a job title is no evidence of an earlier conversation.
-    previousDiscussions: list(data.previousDiscussions.filter((i) => isQuoted(i.evidence, pastFacts)))
-      .filter((i) => i.basis === 'provided'),
+    previousDiscussions: list(
+      data.previousDiscussions.map((i) => ({ ...i, evidence: findQuote(i.evidence, pastFacts) })).filter((i) => i.evidence),
+    ).filter((i) => i.basis === 'provided'),
     talkingPoints: list(data.talkingPoints),
     questions: list(data.questions),
     challenges: list(data.challenges),
@@ -134,7 +164,9 @@ export async function generateInsights(db: DatabaseSync, participantId: number) 
   const { data } = await generate(insightsSchema, PROMPTS.insights, records(body));
   repo.saveInsights(db, participantId, {
     // Unsupported statements about a real person are dropped, not relabelled.
-    summary: data.summary.filter((s) => isQuoted(s.evidence, personFacts(person))),
+    summary: data.summary
+      .map((s) => ({ ...s, evidence: findQuote(s.evidence, personFacts(person)) }))
+      .filter((s) => s.evidence),
     topics: data.topics.slice(0, 5),
     generatedAt: new Date().toISOString(),
   });
@@ -149,7 +181,7 @@ export async function answerQuestion(db: DatabaseSync, meetingId: number, questi
   const sources = [...facts, notes, transcript];
   const own = `THIS MEETING'S NOTES\n${notes.slice(0, 100_000) || 'None.'}\n\nTRANSCRIPT\n${transcript || 'None.'}`;
   const { data } = await generate(answerSchema, PROMPTS.ask, `${records(`${body}\n\n${own}`)}\n\nQuestion: ${question}`);
-  return { answer: data.answer, quotes: [...new Set(data.quotes.filter((q) => isQuoted(q, sources)))].slice(0, 6) };
+  return { answer: data.answer, quotes: [...new Set(data.quotes.map((q) => findQuote(q, sources)).filter(Boolean))].slice(0, 6) };
 }
 
 /** Scales minutes so the items fill the meeting exactly, at least one minute each. */
@@ -216,7 +248,7 @@ export async function generateSummary(db: DatabaseSync, meetingId: number) {
   const { data } = await generate(summarySchema, PROMPTS.summary, records(body));
 
   // An empty evidence string is shown in the UI as "check this".
-  const verified = (evidence: string) => (isQuoted(evidence, source) ? evidence : '');
+  const verified = (evidence: string) => findQuote(evidence, source);
   repo.saveSummary(
     db,
     meetingId,
