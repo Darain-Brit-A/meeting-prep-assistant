@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 
 test.describe.configure({ mode: 'serial' });
@@ -6,7 +7,7 @@ let page: Page;
 const problems: string[] = [];
 
 test.beforeAll(async ({ browser }) => {
-  page = await browser.newPage();
+  page = await (await browser.newContext()).newPage();
   // Catches hydration errors and anything the content security policy blocks.
   page.on('console', (m) => m.type() === 'error' && problems.push(m.text()));
   page.on('pageerror', (e) => problems.push(e.message));
@@ -82,6 +83,8 @@ test('tabs work from the keyboard and unsaved edits are protected', async () => 
   await tab('Follow-up').press('Home');
   await expect(tab('Brief')).toBeFocused();
   await tab('Brief').press('ArrowLeft');
+  await expect(tab('Ask')).toHaveAttribute('aria-selected', 'true');
+  await tab('Ask').press('ArrowLeft');
   await expect(tab('Follow-up')).toHaveAttribute('aria-selected', 'true');
 
   await page.getByLabel('Subject').fill('Not saved yet');
@@ -98,9 +101,51 @@ test('schedules a follow-up meeting with the same people', async () => {
   await expect(page.getByRole('checkbox', { name: 'Sample Person' })).toBeChecked();
 });
 
+test('imports a calendar file, uploads a transcript, asks and searches', async () => {
+  await page.goto('/calendar');
+  const ics = ['BEGIN:VCALENDAR', 'BEGIN:VEVENT', 'UID:e2e-1', 'SUMMARY:Imported sync', 'DTSTART:20300301T100000Z', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+  await page.locator('input[type=file]').setInputFiles({ name: 'a.ics', mimeType: 'text/calendar', buffer: Buffer.from(ics) });
+  await expect(page.getByRole('status')).toContainText('Imported 1 meeting');
+
+  await page.goto('/meetings/1?tab=notes');
+  const vtt = 'WEBVTT\n\n00:00:01.000 --> 00:00:03.000\n<v Sample>The platypus launch is in March.</v>\n';
+  await page.locator('input[type=file]').setInputFiles({ name: 'a.vtt', mimeType: 'text/vtt', buffer: Buffer.from(vtt) });
+  await expect(page.getByLabel('Transcript', { exact: false }).last()).toHaveValue('Sample: The platypus launch is in March.');
+  await page.getByRole('button', { name: 'Save notes' }).click();
+  await expect(page.getByRole('button', { name: 'Save notes' })).toBeDisabled();
+
+  await tab('Ask').click();
+  await page.getByLabel('Question').fill('When is the launch?');
+  await page.getByRole('button', { name: 'Ask', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'When is the launch?' })).toBeVisible();
+
+  await page.goto('/history');
+  await page.getByLabel('Search meetings').fill('nothing-matches-this');
+  await expect(page.getByText('No matches')).toBeVisible();
+});
+
+const PATHS = ['/', '/calendar', '/people', '/people/1', '/actions', '/history', '/integrations', '/meetings/new', '/meetings/1',
+  '/meetings/1?tab=people', '/meetings/1?tab=agenda', '/meetings/1?tab=notes', '/meetings/1?tab=follow-up', '/meetings/1?tab=ask'];
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`no automatically detectable accessibility faults in ${colorScheme} mode`, async () => {
+    test.setTimeout(180_000); // axe runs on every page
+    await page.emulateMedia({ colorScheme });
+    const faults: string[] = [];
+    for (const path of PATHS) {
+      await page.goto(path);
+      await expect(page.locator('h1')).toBeVisible();
+      await expect(page.locator('.loading')).toHaveCount(0);
+      const { violations } = await new AxeBuilder({ page }).analyze();
+      faults.push(...violations.map((v) => `${path} ${v.id}: ${v.nodes.slice(0, 3).map((n) => n.target.join(' ')).join(', ')}`));
+    }
+    expect(faults).toEqual([]);
+  });
+}
+
 test('every page fits a phone and logs no errors', async () => {
   await page.setViewportSize({ width: 375, height: 812 });
-  for (const path of ['/', '/calendar', '/people', '/people/1', '/actions', '/history', '/integrations', '/meetings/1']) {
+  for (const path of PATHS) {
     await page.goto(path);
     await expect(page.locator('h1')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(375);

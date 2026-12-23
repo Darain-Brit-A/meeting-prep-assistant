@@ -11,7 +11,7 @@ export function PersonCard({ person, onChange }: { person: Participant; onChange
   return (
     <article className="card person">
       <header>
-        <h3><Link href={`/people/${person.id}`}>{person.name}</Link></h3>
+        <h2><Link href={`/people/${person.id}`}>{person.name}</Link></h2>
         <p className="muted">{role || 'No role recorded'}</p>
       </header>
       {person.background && <p className="clamp"><mark>{person.background}</mark></p>}
@@ -20,11 +20,11 @@ export function PersonCard({ person, onChange }: { person: Participant; onChange
         <>
           {person.insights.summary.length > 0 && (
             <>
-              <h4>Summary of your notes</h4>
+              <h3>Summary of your notes</h3>
               <ul>{person.insights.summary.map((s, i) => <li key={i} title={`Source: “${s.evidence}”`}>{s.text}</li>)}</ul>
             </>
           )}
-          <h4>Suggested topics <small>(AI)</small></h4>
+          <h3>Suggested topics <small>(AI)</small></h3>
           <ul>
             {person.insights.topics.map((t, i) => (
               <li key={i}><span className="suggested">{t.topic}</span><br /><small className="muted">{t.reason}</small></li>
