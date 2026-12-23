@@ -5,7 +5,8 @@ import { openDatabase, setDb } from '@/server/db';
 import { startFakeGoogle } from './fake-google.mjs';
 import { call } from './helpers';
 
-let fake: Awaited<ReturnType<typeof startFakeGoogle>>;
+interface Sent { method: string; path: string; body: string }
+let fake: { url: string; close: () => void; state: { requests: Sent[]; events: object[]; expired: boolean } };
 beforeAll(async () => {
   fake = await startFakeGoogle();
   Object.assign(process.env, { GOOGLE_CLIENT_ID: 'client', GOOGLE_CLIENT_SECRET: 'secret', GOOGLE_BASE_URL: fake.url });
@@ -84,11 +85,11 @@ describe('Google actions', () => {
     expect((await call('POST', `meetings/${meeting.id}/google/draft`, {})).error.code).toBe('NO_DRAFT');
     await call('PUT', `meetings/${meeting.id}/email`, { recipients: 'a@example.com', subject: 'Hi\r\nBcc: evil@example.com', body: 'Body ✓' });
     await call('POST', `meetings/${meeting.id}/google/draft`, {});
-    const sent = fake.state.requests.find((r) => r.path.endsWith('/drafts'))!;
+    const sent = fake.state.requests.find((r: Sent) => r.path.endsWith('/drafts'))!;
     const mime = Buffer.from(JSON.parse(sent.body).message.raw, 'base64url').toString();
     expect(mime.split('\r\n').filter((line) => /^bcc:/i.test(line))).toEqual([]);
     expect(mime).toContain('To: a@example.com\r\n');
-    expect(fake.state.requests.some((r) => r.path.endsWith('/send'))).toBe(false);
+    expect(fake.state.requests.some((r: Sent) => r.path.endsWith('/send'))).toBe(false);
   });
 
   it('adds a meeting to the calendar once, then updates it, inviting nobody', async () => {
@@ -96,8 +97,8 @@ describe('Google actions', () => {
     const meeting = await create();
     await call('POST', `meetings/${meeting.id}/google/event`, {});
     await call('POST', `meetings/${meeting.id}/google/event`, {});
-    const writes = fake.state.requests.filter((r) => r.path.includes('/events'));
-    expect(writes.map((r) => r.method)).toEqual(['POST', 'PATCH']);
+    const writes = fake.state.requests.filter((r: Sent) => r.path.includes('/events'));
+    expect(writes.map((r: Sent) => r.method)).toEqual(['POST', 'PATCH']);
     expect(JSON.parse(writes[0].body)).toMatchObject({ start: { dateTime: '2030-01-01T08:00:00.000Z', timeZone: 'Europe/Paris' } });
     expect(JSON.parse(writes[0].body).attendees).toBeUndefined();
   });
