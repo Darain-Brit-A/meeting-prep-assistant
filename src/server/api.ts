@@ -133,7 +133,7 @@ const MAX_BODY_BYTES = 4_000_000;
 async function readText(request: Request): Promise<string> {
   const chunks: Uint8Array[] = [];
   let size = 0;
-  for await (const chunk of (request.body ?? []) as AsyncIterable<Uint8Array>) {
+  for await (const chunk of (request.body as unknown as AsyncIterable<Uint8Array> | null) ?? []) {
     size += chunk.byteLength;
     if (size > MAX_BODY_BYTES) throw new AppError(413, 'TOO_LARGE', 'That is too large to save. Split it into parts.');
     chunks.push(chunk);
