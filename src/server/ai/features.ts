@@ -88,19 +88,26 @@ export async function generateBrief(db: DatabaseSync, meetingId: number) {
   const { data, model } = await generate(briefSchema, PROMPTS.brief, records(body));
 
   // A claim keeps its "from your records" label only if its quote is really there.
-  const check = (i: BriefItem): BriefItem =>
-    i.basis === 'provided' && isQuoted(i.evidence, facts) ? i : { text: i.text, basis: 'suggested', evidence: '' };
+  // One line per point, so the line-based editor round-trips every item unchanged.
+  const check = (i: BriefItem): BriefItem => {
+    const text = i.text.replace(/\s+/g, ' ').trim().slice(0, 5000);
+    return i.basis === 'provided' && isQuoted(i.evidence, facts)
+      ? { text, basis: 'provided', evidence: i.evidence }
+      : { text, basis: 'suggested', evidence: '' };
+  };
+  const list = (items: BriefItem[]) => items.map(check).filter((i) => i.text).slice(0, 100);
+  const purpose = check(data.purpose);
   const content: BriefContent = {
-    purpose: check(data.purpose),
-    background: data.background.map(check),
+    purpose: purpose.text ? purpose : { text: meeting.title, basis: 'suggested', evidence: '' },
+    background: list(data.background),
     previousDiscussions: hasHistory
-      ? data.previousDiscussions.map(check).filter((i) => i.basis === 'provided')
+      ? list(data.previousDiscussions).filter((i) => i.basis === 'provided')
       : [],
-    talkingPoints: data.talkingPoints.map(check),
-    questions: data.questions.map(check),
-    challenges: data.challenges.map(check),
-    desiredOutcomes: data.desiredOutcomes.map(check),
-    nextSteps: data.nextSteps.map(check),
+    talkingPoints: list(data.talkingPoints),
+    questions: list(data.questions),
+    challenges: list(data.challenges),
+    desiredOutcomes: list(data.desiredOutcomes),
+    nextSteps: list(data.nextSteps),
   };
   repo.saveBrief(db, meetingId, content, model);
   return repo.getBrief(db, meetingId)!;

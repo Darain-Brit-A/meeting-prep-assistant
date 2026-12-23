@@ -92,12 +92,13 @@ export const emailPut = z.object({
   body: z.string().max(50_000),
 });
 
+// Never tighter than what generation can store (a quote may be a whole background field).
 const briefItem = z.object({
-  text: text(2000).min(1),
+  text: text(5000).min(1),
   basis: z.enum(['provided', 'suggested', 'yours']),
-  evidence: z.string().max(5000),
+  evidence: z.string().max(100_000),
 });
-const briefList = z.array(briefItem).max(40);
+const briefList = z.array(briefItem).max(100);
 
 export const briefPut = z.object({
   content: z.object({

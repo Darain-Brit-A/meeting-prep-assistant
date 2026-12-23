@@ -72,3 +72,18 @@ describe('data export', () => {
     expect(result.text).not.toContain('test-key');
   });
 });
+
+describe('editing after a long or messy generation', () => {
+  it('keeps the source label on a multi-line quote longer than the old limit', async () => {
+    const context = `Launch history.  ${'detail '.repeat(900)}`.trim();
+    const meeting = (await call<MeetingDetail>('POST', 'meetings', {
+      title: 'Long', date: '2030-01-01', time: '09:00', objective: `${context.slice(0, 40)}\nsecond line`, context,
+    })).data;
+    const { data } = await call<Brief>('POST', `meetings/${meeting.id}/brief`);
+    expect(data.content.purpose.text).not.toContain('\n');
+    const saved = await call<Brief>('PUT', `meetings/${meeting.id}/brief`, {
+      content: { ...data.content, purpose: { ...data.content.purpose, evidence: context } },
+    });
+    expect(saved.status).toBe(200);
+  });
+});

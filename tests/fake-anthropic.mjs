@@ -17,7 +17,7 @@ function reply(properties, prompt) {
   if (properties.purpose) {
     const history = prompt.match(/Previous meeting "[^"]+" on [\d-]+\n([^\n]+)/)?.[1];
     return {
-      purpose: { text: `[fake] ${objective || 'Discuss the topic'}`, basis: 'provided', evidence: objective },
+      purpose: { text: `  [fake] ${objective || 'Discuss the topic'}\nand more  `, basis: 'provided', evidence: objective },
       background: [{ text: '[fake] An unsupported claim', basis: 'provided', evidence: 'this quote is not in the records' }],
       previousDiscussions: history ? [{ text: `[fake] ${history}`, basis: 'provided', evidence: history }] : [suggested('Invented history')],
       talkingPoints: [suggested('Review progress')],

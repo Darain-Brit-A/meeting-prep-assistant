@@ -21,7 +21,8 @@ Writes need `Content-Type: application/json` when they carry a body.
 | `GET /api/status` | Model settings and integration state |
 | `GET /api/meetings?q=` , `POST /api/meetings` | List/search, create |
 | `GET`/`PATCH`/`DELETE /api/meetings/:id` | Full detail, edit, delete |
-| `POST /api/meetings/:id/brief` | Generate brief |
+| `POST`/`PUT /api/meetings/:id/brief` | Generate, edit (only unchanged lines keep a source label) |
+| `GET /api/export` | Download all data as JSON |
 | `POST`/`PUT /api/meetings/:id/agenda` | Generate, save |
 | `GET /api/meetings/:id/export?format=md|ics` | Download agenda or calendar file |
 | `PUT /api/meetings/:id/notes`, `POST .../summary` | Save notes, summarise and extract |

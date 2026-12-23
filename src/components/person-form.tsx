@@ -5,11 +5,13 @@ import { api, useAction, useUnsavedWarning } from '@/lib/api-client';
 import type { Participant } from '@/lib/types';
 import { Button, ErrorNote, Field } from './ui';
 
+const fields = (p?: Participant) => ({
+  name: p?.name ?? '', email: p?.email ?? '', jobTitle: p?.jobTitle ?? '',
+  organization: p?.organization ?? '', background: p?.background ?? '', notes: p?.notes ?? '',
+});
+
 export function PersonForm({ person, onSaved }: { person?: Participant; onSaved: (p: Participant) => void }) {
-  const initial = {
-    name: person?.name ?? '', email: person?.email ?? '', jobTitle: person?.jobTitle ?? '',
-    organization: person?.organization ?? '', background: person?.background ?? '', notes: person?.notes ?? '',
-  };
+  const initial = fields(person);
   const [form, setForm] = useState(initial);
   const action = useAction();
   useUnsavedWarning(JSON.stringify(form) !== JSON.stringify(initial));
@@ -24,7 +26,8 @@ export function PersonForm({ person, onSaved }: { person?: Participant; onSaved:
         method: person ? 'PATCH' : 'POST',
         body: form,
       });
-      if (!person) setForm(initial);
+      // The server trims values; show what was stored so nothing looks unsaved.
+      setForm(person ? fields(saved) : initial);
       onSaved(saved);
     });
   };

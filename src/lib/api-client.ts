@@ -60,6 +60,9 @@ export function useAction() {
   return { busy, error, run };
 }
 
+/** Several editors can be dirty at once; one click should still ask only once. */
+const asked = new WeakSet<Event>();
+
 /** Asks before a reload, tab close or in-app link would throw away unsaved edits. */
 export function useUnsavedWarning(dirty: boolean) {
   useEffect(() => {
@@ -70,6 +73,8 @@ export function useUnsavedWarning(dirty: boolean) {
       const href = link?.getAttribute('href') ?? '';
       // Only same-tab, in-app links unmount the editor.
       if (!href.startsWith('/') || href.startsWith('/api/') || link!.hasAttribute('target')) return;
+      if (asked.has(event)) return;
+      asked.add(event);
       if (!window.confirm('Leave without saving your changes?')) {
         event.preventDefault();
         event.stopPropagation();

@@ -34,11 +34,13 @@ $env:ANTHROPIC_BASE_URL='http://127.0.0.1:4010'; $env:ANTHROPIC_API_KEY='fake'; 
 ## Using it
 
 1. **New meeting**: title, time, objective, background, location or video link, participants.
-2. **Brief**: purpose, background, previous discussions, talking points, questions, challenges, outcomes, next steps. Downloadable.
+2. **Brief**: purpose, background, previous discussions, talking points, questions, challenges, outcomes, next steps. Editable and downloadable; lines you change lose their source label.
 3. **Participants**: record what you know; get a summary and suggested topics.
 4. **Agenda**: generate, edit, reorder, then export as Markdown or `.ics`.
 5. **Notes**: paste notes or a transcript; extract a summary, decisions and action items.
 6. **Follow-up**: track actions and draft an email. Open it in Gmail or your mail app; the app never sends anything.
+
+**Schedule follow-up** on a meeting starts a new one with the same people. **Settings** downloads all your data as JSON.
 
 The Workspace, Calendar, History and Action items pages give the overview.
 
@@ -65,13 +67,16 @@ The Workspace, Calendar, History and Action items pages give the overview.
 
 ## Scripts
 
-`npm test`, `npm run lint`, `npm run typecheck`, `npm run build`, `npm start`.
+`npm test`, `npm run test:e2e`, `npm run lint`, `npm run typecheck`, `npm run build`, `npm start`.
+
+`test:e2e` drives the built app in your installed Chrome against the fake API and an in-memory database.
 
 ## Security and privacy
 
 - There is **no login**. The server listens on 127.0.0.1 only. Do not expose it to a network without adding
   authentication in front of it.
 - API requests with another host name or from another site are refused.
+- A Content-Security-Policy is set, request bodies are capped at 4 MB, and one AI generation per item runs at a time.
 - Data is stored unencrypted in the SQLite file.
 - Generating sends the relevant meeting, participant and note text to the Anthropic API.
 
@@ -80,6 +85,5 @@ The Workspace, Calendar, History and Action items pages give the overview.
 - Google Calendar, Gmail and video platforms are **not connected**; there is no OAuth sync. See
   [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#integrations).
 - Times have no time zone; they mean the local time of whoever reads them.
-- Briefs cannot be edited in place (download to edit). Agendas and emails can.
 - Built for one person's workload: lists are not paginated.
 - The automated tests use the fake API, so they do not judge the quality of real model output.
