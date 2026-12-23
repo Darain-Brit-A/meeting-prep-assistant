@@ -57,6 +57,6 @@ describe('helpers', () => {
   });
   it('migrates a database file only once', () => {
     const db = openDatabase(':memory:');
-    expect((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version).toBe(2);
+    expect((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version).toBe(3);
   });
 });

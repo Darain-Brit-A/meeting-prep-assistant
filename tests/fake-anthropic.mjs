@@ -9,7 +9,7 @@ import { pathToFileURL } from 'node:url';
 
 const field = (text, name) => text.match(new RegExp(`^${name}: (.+)$`, 'm'))?.[1] ?? '';
 
-function reply(properties, prompt) {
+function reply(properties, prompt, mode) {
   const objective = field(prompt, 'Objective');
   const name = field(prompt, 'Name') || prompt.match(/PARTICIPANTS\n\n(?:Name: )?([^\n,]+)/)?.[1] || '';
   const suggested = (text) => ({ text: `[fake] ${text}`, basis: 'suggested', evidence: '' });
@@ -19,7 +19,10 @@ function reply(properties, prompt) {
     return {
       purpose: { text: `  [fake] ${objective || 'Discuss the topic'}\nand more  `, basis: 'provided', evidence: objective },
       background: [{ text: '[fake] An unsupported claim', basis: 'provided', evidence: 'this quote is not in the records' }],
-      previousDiscussions: history ? [{ text: `[fake] ${history}`, basis: 'provided', evidence: history }] : [suggested('Invented history')],
+      // A model that dresses up today's objective as something that was said before.
+      previousDiscussions: mode === 'misattributed'
+        ? [{ text: '[fake] Last time you promised this', basis: 'provided', evidence: objective }]
+        : history ? [{ text: `[fake] ${history}`, basis: 'provided', evidence: history }] : [suggested('Invented history')],
       talkingPoints: [suggested('Review progress')],
       questions: [suggested('What is blocking us?')],
       challenges: [suggested('Limited time')],
@@ -80,7 +83,7 @@ export function startFakeAnthropic(port = 0) {
         return send(state.mode, { type: 'error', error: { type: 'error', message: 'fake failure' } });
       }
       const schema = body.output_config?.format?.schema ?? {};
-      const content = state.mode === 'garbage' ? 'not json' : state.mode === 'truncated' ? '{"purpose":' : JSON.stringify(reply(schema.properties ?? {}, body.messages?.[0]?.content ?? ''));
+      const content = state.mode === 'garbage' ? 'not json' : state.mode === 'truncated' ? '{"purpose":' : JSON.stringify(reply(schema.properties ?? {}, body.messages?.[0]?.content ?? '', state.mode));
       send(200, {
         id: 'msg_fake', type: 'message', role: 'assistant', model: 'fake-model',
         content: [{ type: 'text', text: content }],

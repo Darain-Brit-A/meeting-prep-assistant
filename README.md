@@ -56,6 +56,8 @@ The Workspace, Calendar, History and Action items pages give the overview.
   confirms they occur there; earlier AI summaries do not count. The sentence beside a quote is still AI wording,
   so check that it follows.
 - **Dotted underline** marks a suggestion.
+- **Previous discussions** are listed only when quoted from the notes, transcript or your own actions of an
+  earlier meeting. Very long ones are shortened to 40,000 characters each, mostly keeping the end.
 - Participant summaries keep only points backed by a real quote. The app never looks people up.
 - Decisions and actions without a matching quote are flagged "check it".
 

@@ -76,7 +76,10 @@ export function useAction() {
 /** Several editors can be dirty at once; one click should still ask only once. */
 const asked = new WeakSet<Event>();
 
-/** Asks before a reload, tab close or in-app link would throw away unsaved edits. */
+/** Not yet in TypeScript's DOM types. */
+type Traversal = Event & { navigationType: string };
+
+/** Asks before a reload, tab close, Back or Forward, or in-app link would throw away unsaved edits. */
 export function useUnsavedWarning(dirty: boolean) {
   useEffect(() => {
     if (!dirty) return;
@@ -93,9 +96,18 @@ export function useUnsavedWarning(dirty: boolean) {
         event.stopPropagation();
       }
     };
+    // Back and Forward fire neither of the above. Browsers without the Navigation API skip this.
+    const history = (window as { navigation?: EventTarget }).navigation;
+    const traverse = (event: Event) => {
+      if ((event as Traversal).navigationType !== 'traverse' || !event.cancelable || asked.has(event)) return;
+      asked.add(event);
+      if (!window.confirm('Leave without saving your changes?')) event.preventDefault();
+    };
     window.addEventListener('beforeunload', unload);
     document.addEventListener('click', click, true);
+    history?.addEventListener('navigate', traverse);
     return () => {
+      history?.removeEventListener('navigate', traverse);
       window.removeEventListener('beforeunload', unload);
       document.removeEventListener('click', click, true);
     };

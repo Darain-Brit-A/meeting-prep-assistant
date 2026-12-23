@@ -95,6 +95,25 @@ test('tabs work from the keyboard and unsaved edits are protected', async () => 
   await expect(page.getByRole('button', { name: 'Save draft' })).toBeDisabled();
 });
 
+test('the browser Back button asks before dropping unsaved notes', async () => {
+  await page.getByRole('link', { name: 'Workspace' }).click();
+  await page.getByRole('link', { name: 'Roadmap decision' }).first().click();
+  await tab('Notes').click();
+  const notes = page.getByLabel('Meeting notes');
+  const before = await notes.inputValue();
+  await notes.fill('Typed during the meeting');
+
+  const asked: string[] = [];
+  page.once('dialog', (dialog) => { asked.push(dialog.message()); return dialog.dismiss(); });
+  await page.evaluate(() => window.history.back());
+  await expect.poll(() => asked).toEqual(['Leave without saving your changes?']);
+  await expect(notes).toHaveValue('Typed during the meeting');
+  await expect(page).toHaveURL(/\/meetings\/1/);
+
+  await notes.fill(before);
+  await tab('Follow-up').click();
+});
+
 test('schedules a follow-up meeting with the same people', async () => {
   await page.getByRole('link', { name: 'Schedule follow-up' }).click();
   // Wait for the new page: the agenda fields on the old one are also labelled "... title".

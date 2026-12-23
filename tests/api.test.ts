@@ -85,6 +85,31 @@ describe('AI brief and participants', () => {
     expect(brief.data.content.previousDiscussions[0].text).toContain('revisit hiring');
   });
 
+  it('lists a previous discussion only when an earlier meeting backs it', async () => {
+    const { ada, meeting } = await seed();
+    const past = (await call<MeetingDetail>('POST', 'meetings', { title: 'Kickoff', date: '2029-01-01', time: '09:00', participantIds: [ada.id] })).data;
+    await call('PUT', `meetings/${past.id}/notes`, { notes: 'We talked about office chairs.', transcript: '' });
+    fake.state.mode = 'misattributed';
+    // The quote is real, but it is from this meeting's objective, not from any earlier one.
+    const brief = await call<Brief>('POST', `meetings/${meeting.id}/brief`);
+    expect(brief.data.content.previousDiscussions).toEqual([]);
+  });
+
+  it('sends the end of a long earlier transcript, where decisions usually are', async () => {
+    const { ada, meeting } = await seed();
+    const past = (await call<MeetingDetail>('POST', 'meetings', { title: 'Kickoff', date: '2029-01-01', time: '09:00', participantIds: [ada.id] })).data;
+    const chatter = 'Some small talk. '.repeat(1000);
+    const huge = 'Opening words. ' + 'filler '.repeat(20_000) + 'We decided the budget is 40k.';
+    await call('PUT', `meetings/${past.id}/notes`, { notes: `${chatter}Agreed to hire two people.`, transcript: huge });
+    await call('POST', `meetings/${meeting.id}/ask`, { question: 'What did we agree last time?' });
+    const prompt = (fake.state.requests[0] as unknown as { messages: { content: string }[] }).messages[0].content;
+    expect(prompt).toContain('Agreed to hire two people.');
+    expect(prompt).toContain('Opening words.');
+    expect(prompt).toContain('We decided the budget is 40k.');
+    expect(prompt).toContain('characters left out');
+    expect(prompt.length).toBeLessThan(100_000);
+  });
+
   it('asks for context instead of inventing it', async () => {
     const meeting = (await call<MeetingDetail>('POST', 'meetings', { title: 'Blank', date: '2030-01-01', time: '09:00' })).data;
     expect((await call('POST', `meetings/${meeting.id}/brief`)).error.code).toBe('NEEDS_CONTEXT');
@@ -142,6 +167,21 @@ describe('notes, actions and follow-up', () => {
 
     await call('DELETE', `actions/${send.id}`);
     expect((await call<ActionItem[]>('GET', 'actions')).data).toHaveLength(2);
+  });
+
+  it('does not turn AI wording into the user\'s own words when a date is changed', async () => {
+    const { meeting } = await seed();
+    await call('PUT', `meetings/${meeting.id}/notes`, { notes: transcript, transcript: '' });
+    const [send] = (await call<MeetingDetail>('POST', `meetings/${meeting.id}/summary`)).data.actions;
+
+    const dated = await call<ActionItem>('PATCH', `actions/${send.id}`, { dueDate: '2031-03-01' });
+    expect(dated.data).toMatchObject({ source: 'ai', dueDate: '2031-03-01' });
+    // Still the user's work: summarising again must neither drop nor duplicate it.
+    const again = (await call<MeetingDetail>('POST', `meetings/${meeting.id}/summary`)).data.actions;
+    expect(again.filter((a) => a.description === send.description)).toMatchObject([{ id: send.id, dueDate: '2031-03-01' }]);
+
+    const reworded = await call<ActionItem>('PATCH', `actions/${send.id}`, { description: 'Send it on Friday' });
+    expect(reworded.data.source).toBe('manual');
   });
 
   it('drafts an editable email', async () => {

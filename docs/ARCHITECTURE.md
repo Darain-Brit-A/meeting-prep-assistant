@@ -52,7 +52,7 @@ Writes need `Content-Type: application/json` when they carry a body.
 - "Previous discussions" come from up to five earlier meetings that share a participant.
 - Server checks after generation: quote verification, agenda minutes scaled to the meeting length, owners and
   assignees restricted to real participants.
-- Regenerating a summary replaces decisions and untouched AI actions. Actions you added, edited or completed stay.
+- Regenerating a summary replaces decisions and untouched AI actions. Actions you added, edited or completed stay. Changing an AI action's owner, date or status keeps it labelled as AI wording; only new wording counts as your own record.
 
 ## Integrations
 

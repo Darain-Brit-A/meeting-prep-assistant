@@ -260,8 +260,8 @@ export const getDecisions = (db: DatabaseSync, meetingId: number) =>
 export type NewAction = Pick<ActionItem, 'description' | 'assigneeId' | 'assigneeName' | 'dueDate' | 'evidence'>;
 
 /**
- * Replaces the AI's previous output. Actions the user added, edited or completed are
- * `manual` or `done`, so regenerating never discards their work.
+ * Replaces the AI's previous output. Actions the user added or reworded are `manual`, and
+ * ones they changed are `edited` or `done`, so regenerating never discards their work.
  */
 export function saveSummary(
   db: DatabaseSync,
@@ -274,7 +274,7 @@ export function saveSummary(
     db.prepare('UPDATE notes SET summary = ? WHERE meeting_id = ?').run(summary, meetingId);
     db.prepare('DELETE FROM decisions WHERE meeting_id = ?').run(meetingId);
     for (const decision of decisions) insert(db, 'decisions', { meetingId, ...decision });
-    db.prepare("DELETE FROM action_items WHERE meeting_id = ? AND source = 'ai' AND status = 'open'").run(meetingId);
+    db.prepare("DELETE FROM action_items WHERE meeting_id = ? AND source = 'ai' AND status = 'open' AND edited = 0").run(meetingId);
     const kept = new Set(
       listActions(db, { meetingId }).map((a) => a.description.trim().toLowerCase()),
     );
@@ -331,10 +331,13 @@ export function createAction(db: DatabaseSync, meetingId: number, input: z.infer
 }
 
 export function updateAction(db: DatabaseSync, id: number, input: z.infer<typeof S.actionUpdate>) {
-  getAction(db, id);
+  const current = getAction(db, id);
+  // Only new wording makes it the user's own: `manual` descriptions count as their records.
+  const reworded = input.description !== undefined && input.description !== current.description;
   update(db, 'action_items', id, {
     ...input,
-    source: 'manual',
+    edited: 1,
+    source: reworded ? 'manual' : undefined,
     assigneeName: input.assigneeId === undefined ? undefined : assigneeName(db, input.assigneeId),
   });
   return getAction(db, id);

@@ -39,6 +39,18 @@ const describePerson = (p: Participant) =>
 const describeAction = (a: ActionItem) =>
   `- ${a.description} (owner: ${a.assigneeName || 'unassigned'}${a.dueDate ? `, due ${a.dueDate}` : ''}, ${a.status})`;
 
+const HISTORY_FIELD_CHARS = 40_000;
+
+/**
+ * Bounds what each earlier meeting adds to a request. The end is favoured, because that is
+ * where decisions and actions are usually agreed, and any gap is stated, not hidden.
+ */
+function clip(value: string) {
+  if (value.length <= HISTORY_FIELD_CHARS) return value;
+  const head = HISTORY_FIELD_CHARS / 4;
+  return `${value.slice(0, head)}\n[... ${value.length - HISTORY_FIELD_CHARS} characters left out ...]\n${value.slice(head - HISTORY_FIELD_CHARS)}`;
+}
+
 /** `text` goes to the model; `facts` holds only what the user typed, never earlier AI output. */
 function describeHistory(db: DatabaseSync, meeting: Meeting) {
   const facts: string[] = [];
@@ -52,8 +64,8 @@ function describeHistory(db: DatabaseSync, meeting: Meeting) {
       facts.push(notes, transcript, ...open.filter((a) => a.source === 'manual').map((a) => a.description));
       return [
         `Previous meeting "${past.title}" on ${past.date}`,
-        notes.slice(0, 4000),
-        transcript.slice(0, 4000),
+        clip(notes),
+        clip(transcript),
         summary && `AI summary: ${summary}`,
         decisions && `Decisions:\n${decisions}`,
         open.length && `Still open:\n${open.map(describeAction).join('\n')}`,
@@ -76,7 +88,7 @@ function meetingRecords(db: DatabaseSync, meeting: Meeting) {
     meeting.title, meeting.objective, meeting.context, meeting.location,
     ...people.flatMap(personFacts), ...history.facts,
   ];
-  return { body, people, facts, hasHistory: Boolean(history.text) };
+  return { body, people, facts, pastFacts: history.facts };
 }
 
 export async function generateBrief(db: DatabaseSync, meetingId: number) {
@@ -84,7 +96,7 @@ export async function generateBrief(db: DatabaseSync, meetingId: number) {
   if (!meeting.objective && !meeting.context) {
     throw new AppError(422, 'NEEDS_CONTEXT', 'Add an objective or background to this meeting before generating a brief.');
   }
-  const { body, facts, hasHistory } = meetingRecords(db, meeting);
+  const { body, facts, pastFacts } = meetingRecords(db, meeting);
   const { data, model } = await generate(briefSchema, PROMPTS.brief, records(body));
 
   // A claim keeps its "from your records" label only if its quote is really there.
@@ -100,9 +112,9 @@ export async function generateBrief(db: DatabaseSync, meetingId: number) {
   const content: BriefContent = {
     purpose: purpose.text ? purpose : { text: meeting.title, basis: 'suggested', evidence: '' },
     background: list(data.background),
-    previousDiscussions: hasHistory
-      ? list(data.previousDiscussions).filter((i) => i.basis === 'provided')
-      : [],
+    // A quote from today's objective or a job title is no evidence of an earlier conversation.
+    previousDiscussions: list(data.previousDiscussions.filter((i) => isQuoted(i.evidence, pastFacts)))
+      .filter((i) => i.basis === 'provided'),
     talkingPoints: list(data.talkingPoints),
     questions: list(data.questions),
     challenges: list(data.challenges),

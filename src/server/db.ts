@@ -100,6 +100,10 @@ const MIGRATIONS = [
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
   `,
+  // An AI action the user has ticked, assigned or dated: kept, but the wording is still the AI's.
+  `
+  ALTER TABLE action_items ADD COLUMN edited INTEGER NOT NULL DEFAULT 0;
+  `,
 ];
 
 export function openDatabase(path: string): DatabaseSync {
