@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type KeyboardEvent } from 'react';
 import { AgendaPanel } from '@/components/agenda-panel';
 import { BriefPanel } from '@/components/brief-panel';
 import { FollowUpPanel } from '@/components/followup-panel';
@@ -52,6 +52,16 @@ export default function MeetingPage() {
     setTab(next);
     window.history.replaceState(null, '', `?tab=${next}`);
   };
+  // Arrow keys, Home and End move between tabs, as screen reader users expect.
+  const moveTab = (event: KeyboardEvent) => {
+    const at = TABS.findIndex(([key]) => key === tab);
+    const to = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: TABS.length - 1 }[event.key];
+    if (to === undefined) return;
+    event.preventDefault();
+    const [key] = TABS[(to + TABS.length) % TABS.length];
+    select(key);
+    document.getElementById(`tab-${key}`)?.focus();
+  };
   const destroy = () => {
     if (!window.confirm(`Delete "${meeting.title}" with its brief, agenda, notes and actions? This cannot be undone.`)) return;
     remove.run('delete', async () => {
@@ -66,6 +76,7 @@ export default function MeetingPage() {
       <PageHead title={meeting.title} sub={`${formatDate(meeting.date)} at ${meeting.time}, ${meeting.durationMinutes} minutes`}>
         {meeting.videoUrl && <a className="button primary" href={meeting.videoUrl} target="_blank" rel="noopener noreferrer">Join {videoPlatform(meeting.videoUrl)}</a>}
         <a className="button secondary" href={googleCalendarUrl(meeting)} target="_blank" rel="noopener noreferrer">Add to Google Calendar</a>
+        <Link className="button secondary" href={`/meetings/new?from=${id}`}>Schedule follow-up</Link>
         <Link className="button secondary" href={`/meetings/${id}/edit`}>Edit</Link>
         <Button variant="danger" onClick={destroy} busy={remove.busy === 'delete'}>Delete</Button>
       </PageHead>
@@ -76,9 +87,9 @@ export default function MeetingPage() {
         {meeting.status !== 'scheduled' && <><dt>Status</dt><dd>{meeting.status}</dd></>}
       </dl>
 
-      <div className="tabs" role="tablist">
+      <div className="tabs" role="tablist" onKeyDown={moveTab}>
         {TABS.map(([key, label]) => (
-          <button key={key} type="button" role="tab" id={`tab-${key}`} aria-controls={`panel-${key}`} aria-selected={tab === key} onClick={() => select(key)}>
+          <button key={key} type="button" role="tab" id={`tab-${key}`} aria-controls={`panel-${key}`} aria-selected={tab === key} tabIndex={tab === key ? 0 : -1} onClick={() => select(key)}>
             {label}
           </button>
         ))}

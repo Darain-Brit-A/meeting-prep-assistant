@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
-import { api, useAction } from '@/lib/api-client';
+import { api, useAction, useUnsavedWarning } from '@/lib/api-client';
 import type { Participant } from '@/lib/types';
 import { Button, ErrorNote, Field } from './ui';
 
@@ -12,6 +12,7 @@ export function PersonForm({ person, onSaved }: { person?: Participant; onSaved:
   };
   const [form, setForm] = useState(initial);
   const action = useAction();
+  useUnsavedWarning(JSON.stringify(form) !== JSON.stringify(initial));
   const bind = (key: keyof typeof form) => ({
     value: form[key],
     onChange: (e: { target: { value: string } }) => setForm((f) => ({ ...f, [key]: e.target.value })),

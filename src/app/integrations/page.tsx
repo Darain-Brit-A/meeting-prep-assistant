@@ -25,6 +25,9 @@ export default function Settings() {
             <dt>Credential</dt><dd>{CREDENTIAL[status.data.ai.credential]}</dd>
           </dl>
           <p className="muted">Generating sends the meeting, participant and note text involved to the Anthropic API.</p>
+          <h2>Your data</h2>
+          <p>Everything is stored in one SQLite file on this computer.</p>
+          <p><a className="button secondary" href="/api/export" download>Download all data</a></p>
           <h2>Integrations</h2>
           <div className="cards">
             {status.data.integrations.map((i) => (

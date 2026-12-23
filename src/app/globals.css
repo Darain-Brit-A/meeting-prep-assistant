@@ -28,6 +28,9 @@ li { margin-bottom: .35rem; max-width: 75ch; }
 :focus-visible { outline: 3px solid var(--cobalt); outline-offset: 2px; }
 [hidden] { display: none !important; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+::selection { background: var(--marker); color: var(--ink); }
+input, textarea { caret-color: var(--cobalt); }
+.meeting-row .when, .facts, .calendar, .timeline, .readiness { font-variant-numeric: tabular-nums; }
 .muted { color: var(--muted); }
 .small, small { font-size: .875rem; }
 .warn { color: var(--danger); }

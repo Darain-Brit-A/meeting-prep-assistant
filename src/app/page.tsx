@@ -20,6 +20,13 @@ export default function Workspace() {
       <ErrorNote message={meetings.error || actions.error} />
       {!meetings.data ? !meetings.error && <Loading /> : !next ? (
         <Empty title="No upcoming meetings">
+          {!meetings.data.length && (
+            <ol>
+              <li>Add the people you are meeting, with what you know about them.</li>
+              <li>Create the meeting with an objective and background.</li>
+              <li>Generate the brief and agenda. Afterwards, paste your notes to get actions and a follow-up.</li>
+            </ol>
+          )}
           <Link className="button primary" href="/meetings/new">Create a meeting</Link>
         </Empty>
       ) : (

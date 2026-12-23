@@ -3,29 +3,33 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
-import { api, useAction, useApi } from '@/lib/api-client';
+import { api, useAction, useApi, useUnsavedWarning } from '@/lib/api-client';
 import { todayIso } from '@/lib/format';
 import type { Meeting, MeetingDetail, Participant } from '@/lib/types';
 import { Button, ErrorNote, Field } from './ui';
 
-export function MeetingForm({ meeting }: { meeting?: MeetingDetail }) {
+/** `from` pre-fills a follow-up to an earlier meeting without copying its date or notes. */
+export function MeetingForm({ meeting, from }: { meeting?: MeetingDetail; from?: MeetingDetail }) {
+  const seed = meeting ?? from;
   const router = useRouter();
   const people = useApi<Participant[]>('participants');
   const save = useAction();
   const add = useAction();
   const [form, setForm] = useState({
-    title: meeting?.title ?? '',
+    title: meeting?.title ?? (from ? `Follow-up: ${from.title}`.slice(0, 200) : ''),
     date: meeting?.date ?? todayIso(),
-    time: meeting?.time ?? '10:00',
-    durationMinutes: String(meeting?.durationMinutes ?? 30),
+    time: seed?.time ?? '10:00',
+    durationMinutes: String(seed?.durationMinutes ?? 30),
     objective: meeting?.objective ?? '',
     context: meeting?.context ?? '',
-    location: meeting?.location ?? '',
-    videoUrl: meeting?.videoUrl ?? '',
+    location: seed?.location ?? '',
+    videoUrl: seed?.videoUrl ?? '',
     status: meeting?.status ?? ('scheduled' as Meeting['status']),
   });
-  const [selected, setSelected] = useState<number[]>(meeting?.participants.map((p) => p.id) ?? []);
+  const [selected, setSelected] = useState<number[]>(seed?.participants.map((p) => p.id) ?? []);
   const [newName, setNewName] = useState('');
+  const [initial] = useState(() => JSON.stringify([form, selected]));
+  useUnsavedWarning(JSON.stringify([form, selected]) !== initial);
 
   const bind = (key: keyof typeof form) => ({
     name: key,
