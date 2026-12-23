@@ -10,7 +10,7 @@ import { NotesPanel } from '@/components/notes-panel';
 import { PersonCard } from '@/components/person-card';
 import { Button, Empty, ErrorNote, Loading, PageHead } from '@/components/ui';
 import { api, errorText, useAction } from '@/lib/api-client';
-import { formatDate } from '@/lib/format';
+import { formatDate, formatTime } from '@/lib/format';
 import { googleCalendarUrl, videoPlatform } from '@/lib/links';
 import type { MeetingDetail } from '@/lib/types';
 
@@ -73,7 +73,7 @@ export default function MeetingPage() {
 
   return (
     <>
-      <PageHead title={meeting.title} sub={`${formatDate(meeting.date)} at ${meeting.time}, ${meeting.durationMinutes} minutes`}>
+      <PageHead title={meeting.title} sub={`${formatDate(meeting.date)} at ${formatTime(meeting)}, ${meeting.durationMinutes} minutes`}>
         {meeting.videoUrl && <a className="button primary" href={meeting.videoUrl} target="_blank" rel="noopener noreferrer">Join {videoPlatform(meeting.videoUrl)}</a>}
         <a className="button secondary" href={googleCalendarUrl(meeting)} target="_blank" rel="noopener noreferrer">Add to Google Calendar</a>
         <Link className="button secondary" href={`/meetings/new?from=${id}`}>Schedule follow-up</Link>

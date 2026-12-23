@@ -1,0 +1,30 @@
+export function isTimeZone(zone: string): boolean {
+  if (!zone) return false;
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: zone });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Minutes the zone is ahead of UTC at that instant. */
+function offsetAt(instant: number, zone: string): number {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat('en-US', {
+      timeZone: zone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit',
+    }).formatToParts(instant).map((p) => [p.type, p.value]),
+  );
+  const wall = Date.UTC(+parts.year, +parts.month - 1, +parts.day, +parts.hour, +parts.minute);
+  return Math.round((wall - instant) / 60_000);
+}
+
+/** A wall-clock date and time in `zone` as an instant. An empty zone means this computer's. */
+export function zonedToUtc(date: string, time: string, zone: string): Date {
+  if (!zone) return new Date(`${date}T${time}:00`);
+  const wall = Date.parse(`${date}T${time}:00Z`);
+  // Second pass corrects the guess when it lands on the other side of a daylight saving change.
+  const guess = wall - offsetAt(wall, zone) * 60_000;
+  return new Date(wall - offsetAt(guess, zone) * 60_000);
+}

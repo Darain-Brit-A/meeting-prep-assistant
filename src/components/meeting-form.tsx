@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { api, useAction, useApi, useUnsavedWarning } from '@/lib/api-client';
-import { todayIso } from '@/lib/format';
+import { localZone, todayIso } from '@/lib/format';
 import type { Meeting, MeetingDetail, Participant } from '@/lib/types';
 import { Button, ErrorNote, Field } from './ui';
 
@@ -22,6 +22,7 @@ export function MeetingForm({ meeting, from }: { meeting?: MeetingDetail; from?:
     durationMinutes: String(seed?.durationMinutes ?? 30),
     objective: meeting?.objective ?? '',
     context: meeting?.context ?? '',
+    timezone: seed?.timezone ?? localZone(),
     location: seed?.location ?? '',
     videoUrl: seed?.videoUrl ?? '',
     status: meeting?.status ?? ('scheduled' as Meeting['status']),
@@ -64,6 +65,14 @@ export function MeetingForm({ meeting, from }: { meeting?: MeetingDetail; from?:
         <Field label="Start time"><input type="time" required {...bind('time')} /></Field>
         <Field label="Length (minutes)"><input type="number" required min={5} max={1440} {...bind('durationMinutes')} /></Field>
       </div>
+      <Field label="Time zone">
+        <select {...bind('timezone')}>
+          <option value="">Not specified</option>
+          {[...new Set([...Intl.supportedValuesOf('timeZone'), 'UTC', form.timezone].filter(Boolean))].map((zone) => (
+            <option key={zone} value={zone}>{zone.replace(/_/g, ' ')}</option>
+          ))}
+        </select>
+      </Field>
       <Field label="Objective" hint="What should be true when the meeting ends?">
         <textarea rows={2} maxLength={2000} {...bind('objective')} />
       </Field>

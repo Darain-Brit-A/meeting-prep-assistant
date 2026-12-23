@@ -3,12 +3,31 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { Button, ErrorNote, PageHead } from '@/components/ui';
-import { useApi } from '@/lib/api-client';
+import { api, useAction, useApi } from '@/lib/api-client';
 import { formatDate, monthGrid, todayIso } from '@/lib/format';
 import type { MeetingSummary } from '@/lib/types';
 
 export default function Calendar() {
   const meetings = useApi<MeetingSummary[]>('meetings');
+  const upload = useAction();
+  const [imported, setImported] = useState('');
+  const importFile = (input: HTMLInputElement) => {
+    const chosen = input.files?.[0];
+    input.value = '';
+    if (!chosen) return;
+    setImported('');
+    upload.run('import', async () => {
+      const result = await api<{ created: number; skipped: number; recurring: number }>('import/ics', {
+        method: 'POST', body: { content: await chosen.text() },
+      });
+      setImported(
+        `Imported ${result.created} meeting${result.created === 1 ? '' : 's'}` +
+          (result.skipped ? `, skipped ${result.skipped} already imported` : '') +
+          (result.recurring ? '. Repeating events were imported once, on their first date' : '') + '.',
+      );
+      meetings.reload();
+    });
+  };
   const [cursor, setCursor] = useState(() => todayIso().slice(0, 7));
   const [year, month] = cursor.split('-').map(Number);
   const days = monthGrid(year, month - 1);
@@ -17,11 +36,16 @@ export default function Calendar() {
   return (
     <>
       <PageHead title={formatDate(`${cursor}-01`, { month: 'long', year: 'numeric' })}>
+        <label className="button secondary file-button">
+          {upload.busy ? 'Importing' : 'Import .ics'}
+          <input type="file" accept=".ics,text/calendar" className="sr-only" disabled={Boolean(upload.busy)} onChange={(e) => importFile(e.target)} />
+        </label>
         <Button onClick={() => shift(-1)}>Previous</Button>
         <Button onClick={() => setCursor(todayIso().slice(0, 7))}>Today</Button>
         <Button onClick={() => shift(1)}>Next</Button>
       </PageHead>
-      <ErrorNote message={meetings.error} />
+      <ErrorNote message={meetings.error || upload.error} />
+      {imported && <p role="status">{imported}</p>}
       <div className="calendar">
         {days.slice(0, 7).map((d) => <div key={`h${d}`} className="weekday">{formatDate(d, { weekday: 'short' })}</div>)}
         {days.map((day) => {

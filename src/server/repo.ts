@@ -81,7 +81,7 @@ export const saveInsights = (db: DatabaseSync, id: number, insights: Insights) =
 // ---------- meetings ----------
 
 const MEETING_COLUMNS =
-  'id, title, date, time, duration_minutes, objective, context, location, video_url, status';
+  'id, title, date, time, timezone, duration_minutes, objective, context, location, video_url, status';
 
 export function getMeeting(db: DatabaseSync, id: number): Meeting {
   const row = one<Meeting>(db, `SELECT ${MEETING_COLUMNS} FROM meetings WHERE id = ?`, id);
@@ -107,14 +107,16 @@ function setParticipants(db: DatabaseSync, meetingId: number, ids: number[]) {
   }
 }
 
-export function createMeeting(db: DatabaseSync, input: z.infer<typeof S.meetingCreate>) {
+/** Callers run this inside a transaction. */
+export function insertMeeting(db: DatabaseSync, input: z.infer<typeof S.meetingCreate>): number {
   const { participantIds, ...fields } = input;
-  return transaction(db, () => {
-    const id = insert(db, 'meetings', fields);
-    setParticipants(db, id, participantIds);
-    return getMeetingDetail(db, id);
-  });
+  const id = insert(db, 'meetings', fields);
+  setParticipants(db, id, participantIds);
+  return id;
 }
+
+export const createMeeting = (db: DatabaseSync, input: z.infer<typeof S.meetingCreate>) =>
+  transaction(db, () => getMeetingDetail(db, insertMeeting(db, input)));
 
 export function updateMeeting(db: DatabaseSync, id: number, input: z.infer<typeof S.meetingUpdate>) {
   getMeeting(db, id);

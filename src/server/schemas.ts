@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isTimeZone } from '@/lib/time';
 
 const text = (max: number) => z.string().trim().max(max);
 export const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a date in YYYY-MM-DD format').refine((value) => {
@@ -15,6 +16,7 @@ const meetingFields = {
   title: text(200).min(1, 'Give the meeting a title'),
   date: isoDate,
   time,
+  timezone: z.string().max(60).refine((zone) => zone === '' || isTimeZone(zone), 'Unknown time zone'),
   durationMinutes: z.number().int().min(5).max(1440),
   objective: text(2000),
   context: text(10000),
@@ -27,6 +29,7 @@ const meetingFields = {
 export const meetingCreate = z.object({
   ...meetingFields,
   durationMinutes: meetingFields.durationMinutes.default(30),
+  timezone: meetingFields.timezone.default(''),
   objective: meetingFields.objective.default(''),
   context: meetingFields.context.default(''),
   location: meetingFields.location.default(''),
@@ -112,3 +115,5 @@ export const briefPut = z.object({
     nextSteps: briefList,
   }),
 });
+
+export const icsImport = z.object({ content: z.string().max(2_000_000, 'Calendar files are limited to 2 MB.') });

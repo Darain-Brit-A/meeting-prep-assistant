@@ -47,6 +47,8 @@ export interface Meeting {
   title: string;
   date: string;
   time: string;
+  /** IANA name such as Europe/Paris; empty means the reader's local time. */
+  timezone: string;
   durationMinutes: number;
   objective: string;
   context: string;

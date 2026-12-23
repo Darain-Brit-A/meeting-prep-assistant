@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { formatDate } from '@/lib/format';
+import { formatDate, formatTime } from '@/lib/format';
 import type { MeetingSummary, Readiness } from '@/lib/types';
 
 const STEPS: [keyof Readiness, string][] = [
@@ -24,7 +24,7 @@ export function MeetingRow({ meeting, showReadiness = true }: { meeting: Meeting
     <li className="meeting-row">
       <div className="when">
         <strong>{formatDate(meeting.date, { day: 'numeric', month: 'short' })}</strong>
-        <span>{meeting.time}</span>
+        <span>{formatTime(meeting)}</span>
       </div>
       <div className="what">
         <Link href={`/meetings/${meeting.id}`}>{meeting.title}</Link>

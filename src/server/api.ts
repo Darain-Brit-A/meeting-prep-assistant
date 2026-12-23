@@ -5,6 +5,7 @@ import * as ai from './ai/features';
 import { getDb } from './db';
 import { AppError } from './errors';
 import { agendaIcs, agendaText } from './export';
+import { importIcs } from './import';
 import { integrations } from './integrations';
 import * as repo from './repo';
 import * as S from './schemas';
@@ -59,6 +60,8 @@ const routes: Record<string, Handler> = {
       'application/json',
       'meeting-prep-data.json',
     ),
+
+  'POST import/ics': async ({ db, body }) => importIcs(db, (await body(S.icsImport)).content),
 
   'GET meetings': ({ db, query }) => repo.listMeetings(db, query.get('q') ?? ''),
   'POST meetings': async ({ db, body }) => repo.createMeeting(db, await body(S.meetingCreate)),

@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { MeetingRow, ReadinessMeter } from '@/components/meeting-row';
 import { Empty, ErrorNote, Loading, PageHead } from '@/components/ui';
 import { useApi } from '@/lib/api-client';
-import { formatDate, isPast, todayIso } from '@/lib/format';
+import { formatDate, formatTime, isPast, todayIso } from '@/lib/format';
 import type { ActionItem, MeetingSummary } from '@/lib/types';
 
 export default function Workspace() {
@@ -32,7 +32,7 @@ export default function Workspace() {
       ) : (
         <section className="next">
           <div>
-            <p>Next up, {formatDate(next.date)} at {next.time}</p>
+            <p>Next up, {formatDate(next.date)} at {formatTime(next)}</p>
             <h2><Link href={`/meetings/${next.id}`}>{next.title}</Link></h2>
             <p>{next.participantNames.join(', ') || 'No participants yet'}</p>
           </div>

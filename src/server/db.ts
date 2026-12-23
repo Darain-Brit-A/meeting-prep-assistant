@@ -89,6 +89,17 @@ const MIGRATIONS = [
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
   `,
+  `
+  ALTER TABLE meetings ADD COLUMN timezone TEXT NOT NULL DEFAULT '';
+  ALTER TABLE meetings ADD COLUMN external_id TEXT NOT NULL DEFAULT '';
+  ALTER TABLE meetings ADD COLUMN google_event_id TEXT NOT NULL DEFAULT '';
+  CREATE INDEX meetings_external ON meetings (external_id);
+  CREATE TABLE connections (
+    provider TEXT PRIMARY KEY,
+    secret TEXT NOT NULL,
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  `,
 ];
 
 export function openDatabase(path: string): DatabaseSync {

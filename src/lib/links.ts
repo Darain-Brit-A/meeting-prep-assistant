@@ -1,3 +1,4 @@
+import { zonedToUtc } from './time';
 import type { EmailDraft, Meeting } from './types';
 
 const VIDEO_PLATFORMS: [RegExp, string][] = [
@@ -13,10 +14,14 @@ export function videoPlatform(url: string): string {
   return VIDEO_PLATFORMS.find(([pattern]) => pattern.test(host))?.[1] ?? 'Video call';
 }
 
-const stamp = (date: string, time: string, addMinutes = 0) => {
-  const value = new Date(`${date}T${time}:00Z`);
+type When = Pick<Meeting, 'date' | 'time' | 'timezone'>;
+
+/** UTC (with a Z) when the zone is known, otherwise a "floating" local time. */
+const stamp = ({ date, time, timezone }: When, addMinutes = 0) => {
+  const value = timezone ? zonedToUtc(date, time, timezone) : new Date(`${date}T${time}:00Z`);
   value.setUTCMinutes(value.getUTCMinutes() + addMinutes);
-  return value.toISOString().replace(/[-:]|\.\d{3}Z/g, '');
+  const text = value.toISOString().replace(/[-:]|\.\d{3}Z/g, '');
+  return timezone ? `${text}Z` : text;
 };
 
 /** Opens Google Calendar's own "new event" form. Nothing is sent without the user saving it. */
@@ -24,7 +29,7 @@ export function googleCalendarUrl(m: Meeting): string {
   const params = new URLSearchParams({
     action: 'TEMPLATE',
     text: m.title,
-    dates: `${stamp(m.date, m.time)}/${stamp(m.date, m.time, m.durationMinutes)}`,
+    dates: `${stamp(m)}/${stamp(m, m.durationMinutes)}`,
     details: [m.objective, m.videoUrl].filter(Boolean).join('\n\n'),
     location: m.location || m.videoUrl,
   });
@@ -57,14 +62,15 @@ function fold(line: string): string {
   return [...out, current].join('\r\n');
 }
 
-/** Times are "floating": calendars show them in the viewer's local time zone. */
-export function toIcs(m: Meeting, description: string): string {
+type IcsMeeting = When & Pick<Meeting, 'id' | 'title' | 'durationMinutes' | 'location' | 'videoUrl'>;
+
+export function toIcs(m: IcsMeeting, description: string): string {
   return [
     'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Meeting Prep Assistant//EN', 'BEGIN:VEVENT',
     `UID:meeting-${m.id}@meeting-prep-assistant`,
     `DTSTAMP:${new Date().toISOString().replace(/[-:]|\.\d{3}/g, '')}`,
-    `DTSTART:${stamp(m.date, m.time)}`,
-    `DTEND:${stamp(m.date, m.time, m.durationMinutes)}`,
+    `DTSTART:${stamp(m)}`,
+    `DTEND:${stamp(m, m.durationMinutes)}`,
     `SUMMARY:${icsText(m.title)}`,
     `DESCRIPTION:${icsText(description)}`,
     `LOCATION:${icsText(m.location || m.videoUrl)}`,

@@ -7,7 +7,7 @@ import { openDatabase } from '@/server/db';
 
 const meeting: Meeting = {
   id: 7, title: 'Plan; review, ship', date: '2030-03-31', time: '23:30', durationMinutes: 60,
-  objective: 'é'.repeat(100), context: '', location: '', videoUrl: 'https://us02web.zoom.us/j/1', status: 'scheduled',
+  objective: 'é'.repeat(100), timezone: '', context: '', location: '', videoUrl: 'https://us02web.zoom.us/j/1', status: 'scheduled',
 };
 
 describe('links', () => {
@@ -57,6 +57,6 @@ describe('helpers', () => {
   });
   it('migrates a database file only once', () => {
     const db = openDatabase(':memory:');
-    expect((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version).toBe(1);
+    expect((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version).toBe(2);
   });
 });
