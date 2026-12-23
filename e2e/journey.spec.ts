@@ -164,6 +164,13 @@ for (const colorScheme of ['light', 'dark'] as const) {
   });
 }
 
+// axe skips the highlighter because it is drawn as a gradient, so check its words here.
+test('highlighted words stay dark on the marker in dark mode', async () => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.goto('/meetings/1');
+  await expect(page.locator('mark').first()).toHaveCSS('color', 'rgb(22, 35, 61)');
+});
+
 test('every page fits a phone and logs no errors', async () => {
   await page.setViewportSize({ width: 375, height: 812 });
   for (const path of PATHS) {

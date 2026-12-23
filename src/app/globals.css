@@ -41,8 +41,6 @@
     --danger-tint: #3b1a1a;
     --danger-ink: #ffc2bd;
   }
-  /* A highlight stays a highlight: keep dark words on the yellow marker. */
-  mark, ::selection { color: var(--on-marker); }
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--paper); color: var(--ink); font: 1.0625rem/1.55 var(--body); display: grid; grid-template-columns: 15rem minmax(0, 1fr); min-height: 100vh; }
@@ -148,7 +146,7 @@ fieldset.bare.card { border: 1px solid var(--line); padding: 1.1rem 1.25rem; mar
 .tabs button { font: 600 1rem var(--body); background: none; border: 0; border-bottom: 3px solid transparent; margin-bottom: -2px; padding: .6rem .9rem; color: var(--muted); cursor: pointer; white-space: nowrap; }
 .tabs button[aria-selected='true'] { color: var(--ink); border-bottom-color: var(--cobalt); }
 
-mark { background: linear-gradient(transparent 12%, var(--marker) 12% 92%, transparent 92%); color: inherit; box-decoration-break: clone; -webkit-box-decoration-break: clone; padding: 0 .1em; }
+mark { background: linear-gradient(transparent 12%, var(--marker) 12% 92%, transparent 92%); color: var(--on-marker); box-decoration-break: clone; -webkit-box-decoration-break: clone; padding: 0 .1em; }
 .suggested { text-decoration: underline dotted #6f7fa8 2px; text-underline-offset: 4px; }
 .legend { font-size: .9rem; color: var(--muted); border-bottom: 1px solid var(--line); padding-bottom: .75rem; max-width: none; }
 .legend .suggested { margin-left: .75rem; }
