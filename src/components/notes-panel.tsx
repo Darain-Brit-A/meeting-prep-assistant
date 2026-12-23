@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { api, useAction, useUnsavedWarning } from '@/lib/api-client';
+import { plainTranscript } from '@/lib/transcript';
 import type { MeetingDetail } from '@/lib/types';
 import { Button, ErrorNote, Field } from './ui';
 
@@ -24,6 +25,19 @@ export function NotesPanel({ meeting, onChange }: { meeting: MeetingDetail; onCh
       onChange(await api<MeetingDetail>(`meetings/${meeting.id}/summary`, { method: 'POST' }));
     });
 
+  const upload = (input: HTMLInputElement) => {
+    const chosen = input.files?.[0];
+    input.value = '';
+    if (!chosen) return;
+    if (transcript.trim() && !window.confirm('Replace the current transcript with this file?')) return;
+    action.run('upload', async () => {
+      if (chosen.size > 2_000_000) throw new Error('That file is over 2 MB. Split it into parts.');
+      const text = plainTranscript(await chosen.text());
+      if (text.length > 400_000) throw new Error('That transcript is over 400,000 characters. Split it into parts.');
+      setTranscript(text);
+    });
+  };
+
   return (
     <section>
       <div className="section-head">
@@ -37,7 +51,13 @@ export function NotesPanel({ meeting, onChange }: { meeting: MeetingDetail; onCh
       </div>
       <ErrorNote message={action.error} />
       <Field label="Meeting notes"><textarea rows={8} maxLength={100000} disabled={Boolean(action.busy)} value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>
-      <Field label="Transcript" hint="Paste a transcript from your recording or meeting tool.">
+      <p>
+        <label className="button secondary file-button">
+          Upload transcript
+          <input type="file" accept=".txt,.vtt,.srt,.md,text/plain,text/vtt" className="sr-only" disabled={Boolean(action.busy)} onChange={(e) => upload(e.target)} />
+        </label>
+      </p>
+      <Field label="Transcript" hint="Paste it, or upload a .txt, .vtt or .srt file, then save.">
         <textarea rows={8} maxLength={400000} disabled={Boolean(action.busy)} value={transcript} onChange={(e) => setTranscript(e.target.value)} />
       </Field>
 

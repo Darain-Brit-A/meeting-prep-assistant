@@ -89,6 +89,10 @@ const routes: Record<string, Handler> = {
     repo.saveNotes(db, id, notes, transcript);
     return repo.getNotes(db, id);
   },
+  'POST meetings/:id/ask': async (context) => {
+    const { question } = await context.body(S.askPost);
+    return exclusive('ask', ({ db, id }) => ai.answerQuestion(db, id, question))(context);
+  },
   'POST meetings/:id/summary': exclusive('summary', ({ db, id }) => ai.generateSummary(db, id)),
   'POST meetings/:id/email': exclusive('email', ({ db, id }) => ai.generateEmail(db, id)),
   'PUT meetings/:id/email': async ({ db, id, body }) => {

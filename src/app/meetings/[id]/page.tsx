@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState, type KeyboardEvent } from 'react';
 import { AgendaPanel } from '@/components/agenda-panel';
+import { AskPanel } from '@/components/ask-panel';
 import { BriefPanel } from '@/components/brief-panel';
 import { FollowUpPanel } from '@/components/followup-panel';
 import { NotesPanel } from '@/components/notes-panel';
@@ -14,7 +15,7 @@ import { formatDate, formatTime } from '@/lib/format';
 import { googleCalendarUrl, videoPlatform } from '@/lib/links';
 import type { MeetingDetail } from '@/lib/types';
 
-const TABS = [['brief', 'Brief'], ['people', 'Participants'], ['agenda', 'Agenda'], ['notes', 'Notes'], ['follow-up', 'Follow-up']];
+const TABS = [['brief', 'Brief'], ['people', 'Participants'], ['agenda', 'Agenda'], ['notes', 'Notes'], ['follow-up', 'Follow-up'], ['ask', 'Ask']];
 
 export default function MeetingPage() {
   const { id } = useParams<{ id: string }>();
@@ -106,6 +107,7 @@ export default function MeetingPage() {
           ) : <Empty title="No participants"><Link href={`/meetings/${id}/edit`}>Add participants</Link></Empty>)}
           {key === 'agenda' && <AgendaPanel meeting={meeting} onChange={(agenda) => patch({ agenda })} />}
           {key === 'notes' && <NotesPanel meeting={meeting} onChange={setMeeting} />}
+          {key === 'ask' && <AskPanel meetingId={meeting.id} />}
           {key === 'follow-up' && <FollowUpPanel meeting={meeting} onChange={(email) => patch({ email })} reload={reload} />}
         </div>
       ))}

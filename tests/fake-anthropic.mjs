@@ -27,6 +27,10 @@ function reply(properties, prompt) {
       nextSteps: [suggested('Confirm owners')],
     };
   }
+  if (properties.quotes) {
+    const note = prompt.split("THIS MEETING'S NOTES\n")[1]?.split('\n')[0] ?? '';
+    return { answer: `[fake] ${note || 'The records do not say.'}`, quotes: [note, 'something never written down'] };
+  }
   if (properties.topics) {
     const background = field(prompt, 'Background');
     return {

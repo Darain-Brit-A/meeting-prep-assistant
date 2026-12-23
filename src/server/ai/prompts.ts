@@ -20,6 +20,9 @@ fill the meeting length exactly. Assign an owner only from the listed participan
 Summarise the meeting from the notes and transcript. Extract only decisions that were actually made and actions
 that someone actually committed to. Quote the supporting words exactly in "evidence". Leave assigneeName and
 dueDate empty when not stated. Resolve relative dates against the meeting date.`,
+  ask: `${RULES}
+Answer the question using only the records. Put the exact supporting passages, copied word for word, in "quotes".
+If the records do not answer it, say so and return no quotes.`,
   email: `${RULES}
 Write a follow-up email for this meeting: a short thank-you, what was decided, each open action with owner and
 due date, and the next step. Use only the records. If something is unknown, omit it rather than using a

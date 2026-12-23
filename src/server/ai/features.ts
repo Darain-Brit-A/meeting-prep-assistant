@@ -5,7 +5,7 @@ import * as repo from '../repo';
 import { isoDate } from '../schemas';
 import { generate } from './client';
 import { PROMPTS, records } from './prompts';
-import { agendaSchema, briefSchema, emailSchema, insightsSchema, summarySchema } from './schemas';
+import { agendaSchema, answerSchema, briefSchema, emailSchema, insightsSchema, summarySchema } from './schemas';
 
 const normalise = (value: string) => value.toLowerCase().replace(/[\s"'“”‘’]+/g, ' ').trim();
 
@@ -127,6 +127,17 @@ export async function generateInsights(db: DatabaseSync, participantId: number) 
     generatedAt: new Date().toISOString(),
   });
   return repo.getParticipant(db, participantId);
+}
+
+/** Answers from the records. Nothing is stored. */
+export async function answerQuestion(db: DatabaseSync, meetingId: number, question: string) {
+  const meeting = repo.getMeeting(db, meetingId);
+  const { body, facts } = meetingRecords(db, meeting);
+  const { notes, transcript } = repo.getNotes(db, meetingId);
+  const sources = [...facts, notes, transcript];
+  const own = `THIS MEETING'S NOTES\n${notes.slice(0, 100_000) || 'None.'}\n\nTRANSCRIPT\n${transcript || 'None.'}`;
+  const { data } = await generate(answerSchema, PROMPTS.ask, `${records(`${body}\n\n${own}`)}\n\nQuestion: ${question}`);
+  return { answer: data.answer, quotes: [...new Set(data.quotes.filter((q) => isQuoted(q, sources)))].slice(0, 6) };
 }
 
 /** Scales minutes so the items fill the meeting exactly, at least one minute each. */

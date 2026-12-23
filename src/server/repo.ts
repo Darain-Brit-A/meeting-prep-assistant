@@ -148,9 +148,14 @@ export function listMeetings(db: DatabaseSync, query = ''): MeetingSummary[] {
      FROM meetings m
      WHERE (title LIKE ? ESCAPE '\\' OR objective LIKE ? ESCAPE '\\'
        OR EXISTS (SELECT 1 FROM meeting_participants mp JOIN participants p ON p.id = mp.participant_id
-                  WHERE mp.meeting_id = m.id AND p.name LIKE ? ESCAPE '\\'))
+                  WHERE mp.meeting_id = m.id AND p.name LIKE ? ESCAPE '\\')
+       OR context LIKE ? ESCAPE '\\'
+       OR EXISTS (SELECT 1 FROM notes n WHERE n.meeting_id = m.id
+                  AND (n.notes LIKE ? ESCAPE '\\' OR n.transcript LIKE ? ESCAPE '\\' OR n.summary LIKE ? ESCAPE '\\'))
+       OR EXISTS (SELECT 1 FROM decisions d WHERE d.meeting_id = m.id AND d.text LIKE ? ESCAPE '\\')
+       OR EXISTS (SELECT 1 FROM action_items x WHERE x.meeting_id = m.id AND x.description LIKE ? ESCAPE '\\'))
      ORDER BY date, time`,
-    like, like, like,
+    ...Array<string>(9).fill(like),
   );
   return rows.map(({ names, brief, hasAgenda, ...meeting }) => {
     const participantNames = JSON.parse(names as string) as string[];

@@ -14,7 +14,7 @@ export default function History() {
   return (
     <>
       <PageHead title="History" sub="Past, completed and cancelled meetings.">
-        <input type="search" aria-label="Search meetings" placeholder="Search title, objective or person" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <input type="search" aria-label="Search meetings" placeholder="Search titles, people, notes and actions" value={query} onChange={(e) => setQuery(e.target.value)} />
       </PageHead>
       <ErrorNote message={meetings.error} />
       {!past ? !meetings.error && <Loading /> : past.length ? (

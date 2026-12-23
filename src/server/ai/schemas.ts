@@ -47,3 +47,5 @@ export const summarySchema = z.object({
 });
 
 export const emailSchema = z.object({ subject: z.string(), body: z.string() });
+
+export const answerSchema = z.object({ answer: z.string(), quotes: z.array(z.string()) });

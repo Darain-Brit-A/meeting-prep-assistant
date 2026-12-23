@@ -124,3 +124,9 @@ export interface Status {
   ai: { model: string; effort: string; credential: 'api-key' | 'auth-token' | 'not-detected' };
   integrations: { id: string; name: string; connected: boolean; detail: string; available: string[] }[];
 }
+
+export interface Answer {
+  answer: string;
+  /** Passages that really occur in the user's records; empty means unverified. */
+  quotes: string[];
+}
