@@ -1,0 +1,74 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import type { Brief, MeetingDetail } from '@/lib/types';
+import { openDatabase, setDb } from '@/server/db';
+import config from '../next.config';
+import { startFakeAnthropic } from './fake-anthropic.mjs';
+import { call } from './helpers';
+
+let fake: { url: string; close: () => void };
+
+beforeAll(async () => {
+  fake = await startFakeAnthropic();
+  process.env.ANTHROPIC_BASE_URL = fake.url;
+  process.env.ANTHROPIC_API_KEY = 'test-key';
+  delete process.env.ANTHROPIC_AUTH_TOKEN;
+});
+afterAll(() => fake.close());
+beforeEach(() => setDb(openDatabase(':memory:')));
+
+const newMeeting = async () =>
+  (await call<MeetingDetail>('POST', 'meetings', { title: 'Plan', date: '2030-01-01', time: '09:00', objective: 'Agree the launch date' })).data;
+
+describe('limits', () => {
+  it('refuses an oversized body before parsing it', async () => {
+    const result = await call('POST', 'participants', { name: 'x', notes: 'a'.repeat(5_000_000) });
+    expect(result).toMatchObject({ status: 413, error: { code: 'TOO_LARGE' } });
+  });
+
+  it('does not pay for the same generation twice at once', async () => {
+    const meeting = await newMeeting();
+    const results = await Promise.all([
+      call('POST', `meetings/${meeting.id}/brief`),
+      call('POST', `meetings/${meeting.id}/brief`),
+    ]);
+    expect(results.map((r) => r.status).sort()).toEqual([201, 409]);
+    expect((await call('POST', `meetings/${meeting.id}/brief`)).status).toBe(201);
+  });
+
+  it('sends a content security policy', async () => {
+    const [{ headers }] = await config.headers!();
+    const csp = headers.find((h) => h.key === 'Content-Security-Policy')?.value;
+    expect(csp).toContain("default-src 'self'");
+    expect(csp).toContain("frame-ancestors 'none'");
+  });
+});
+
+describe('editing a brief', () => {
+  it('keeps source labels on untouched lines only', async () => {
+    const meeting = await newMeeting();
+    const { data } = await call<Brief>('POST', `meetings/${meeting.id}/brief`);
+    const content = structuredClone(data.content);
+    content.talkingPoints = [{ text: 'My own point', basis: 'provided', evidence: 'made up by the client' }];
+
+    const saved = await call<Brief>('PUT', `meetings/${meeting.id}/brief`, { content });
+    expect(saved.data.content.purpose).toEqual(data.content.purpose);
+    expect(saved.data.content.talkingPoints).toEqual([{ text: 'My own point', basis: 'yours', evidence: '' }]);
+  });
+
+  it('needs a generated brief first', async () => {
+    const meeting = await newMeeting();
+    expect((await call('PUT', `meetings/${meeting.id}/brief`, { content: {} })).status).toBeGreaterThanOrEqual(400);
+  });
+});
+
+describe('data export', () => {
+  it('downloads everything the app holds', async () => {
+    await newMeeting();
+    await call('POST', 'participants', { name: 'Grace' });
+    const result = await call('GET', 'export');
+    const dump = JSON.parse(result.text);
+    expect(dump.meetings).toHaveLength(1);
+    expect(dump.participants[0].name).toBe('Grace');
+    expect(result.text).not.toContain('test-key');
+  });
+});

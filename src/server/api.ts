@@ -25,11 +25,40 @@ const file = (content: string, type: string, name: string) =>
     },
   });
 
+const running = new Set<string>();
+
+/** A second identical generation while one is in flight would be billed twice and race to save. */
+const exclusive = (name: string, run: Handler): Handler => async (context) => {
+  const key = `${name}:${context.id}`;
+  if (running.has(key)) throw new AppError(409, 'AI_BUSY', 'This is already being generated. Wait for it to finish.');
+  running.add(key);
+  try {
+    return await run(context);
+  } finally {
+    running.delete(key);
+  }
+};
+
 const routes: Record<string, Handler> = {
   'GET status': () => {
     const { model, effort, credential } = aiConfig();
     return { ai: { model, effort, credential }, integrations: integrations() };
   },
+
+  'GET export': ({ db }) =>
+    file(
+      JSON.stringify(
+        {
+          exportedAt: new Date().toISOString(),
+          participants: repo.listParticipants(db),
+          meetings: repo.listMeetings(db).map((m) => repo.getMeetingDetail(db, m.id)),
+        },
+        null,
+        2,
+      ),
+      'application/json',
+      'meeting-prep-data.json',
+    ),
 
   'GET meetings': ({ db, query }) => repo.listMeetings(db, query.get('q') ?? ''),
   'POST meetings': async ({ db, body }) => repo.createMeeting(db, await body(S.meetingCreate)),
@@ -37,8 +66,9 @@ const routes: Record<string, Handler> = {
   'PATCH meetings/:id': async ({ db, id, body }) => repo.updateMeeting(db, id, await body(S.meetingUpdate)),
   'DELETE meetings/:id': ({ db, id }) => repo.deleteMeeting(db, id),
 
-  'POST meetings/:id/brief': ({ db, id }) => ai.generateBrief(db, id),
-  'POST meetings/:id/agenda': ({ db, id }) => ai.generateAgenda(db, id),
+  'POST meetings/:id/brief': exclusive('brief', ({ db, id }) => ai.generateBrief(db, id)),
+  'PUT meetings/:id/brief': async ({ db, id, body }) => repo.editBrief(db, id, (await body(S.briefPut)).content),
+  'POST meetings/:id/agenda': exclusive('agenda', ({ db, id }) => ai.generateAgenda(db, id)),
   'PUT meetings/:id/agenda': async ({ db, id, body }) => {
     repo.getMeeting(db, id);
     repo.saveAgenda(db, id, (await body(S.agendaPut)).items);
@@ -56,8 +86,8 @@ const routes: Record<string, Handler> = {
     repo.saveNotes(db, id, notes, transcript);
     return repo.getNotes(db, id);
   },
-  'POST meetings/:id/summary': ({ db, id }) => ai.generateSummary(db, id),
-  'POST meetings/:id/email': ({ db, id }) => ai.generateEmail(db, id),
+  'POST meetings/:id/summary': exclusive('summary', ({ db, id }) => ai.generateSummary(db, id)),
+  'POST meetings/:id/email': exclusive('email', ({ db, id }) => ai.generateEmail(db, id)),
   'PUT meetings/:id/email': async ({ db, id, body }) => {
     repo.getMeeting(db, id);
     repo.saveEmail(db, id, await body(S.emailPut));
@@ -75,7 +105,7 @@ const routes: Record<string, Handler> = {
   'PATCH participants/:id': async ({ db, id, body }) =>
     repo.updateParticipant(db, id, await body(S.participantUpdate)),
   'DELETE participants/:id': ({ db, id }) => repo.deleteParticipant(db, id),
-  'POST participants/:id/insights': ({ db, id }) => ai.generateInsights(db, id),
+  'POST participants/:id/insights': exclusive('insights', ({ db, id }) => ai.generateInsights(db, id)),
 };
 
 /**
@@ -96,13 +126,32 @@ function assertLocalRequest(request: Request) {
   }
 }
 
+/** Comfortably above the largest valid request (a 400,000 character transcript plus notes). */
+const MAX_BODY_BYTES = 4_000_000;
+
+/** Counts bytes as they arrive, so a huge body is dropped instead of being held in memory. */
+async function readText(request: Request): Promise<string> {
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for await (const chunk of (request.body ?? []) as AsyncIterable<Uint8Array>) {
+    size += chunk.byteLength;
+    if (size > MAX_BODY_BYTES) throw new AppError(413, 'TOO_LARGE', 'That is too large to save. Split it into parts.');
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks).toString('utf8');
+}
+
 async function readBody<T>(request: Request, schema: z.ZodType<T>): Promise<T> {
   if (!request.headers.get('content-type')?.includes('application/json')) {
     throw new AppError(415, 'UNSUPPORTED_MEDIA_TYPE', 'Send JSON.');
   }
-  const raw = await request.json().catch(() => {
+  const text = await readText(request);
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text);
+  } catch {
     throw new AppError(400, 'BAD_JSON', 'The request body is not valid JSON.');
-  });
+  }
   const result = schema.safeParse(raw);
   if (result.success) return result.data;
   const [issue] = result.error.issues;
@@ -126,7 +175,7 @@ export async function handleApi(request: Request): Promise<Response> {
     const result = await handler({
       db: getDb(), id, query: url.searchParams, body: (schema) => readBody(request, schema),
     });
-    if (result instanceof Response) return result;
+    if (result instanceof Response) return result; // file downloads
     return Response.json({ data: result ?? null }, { status: request.method === 'POST' ? 201 : 200 });
   } catch (error) {
     if (error instanceof AppError) {

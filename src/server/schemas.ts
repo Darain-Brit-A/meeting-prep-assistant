@@ -91,3 +91,23 @@ export const emailPut = z.object({
   subject: text(300),
   body: z.string().max(50_000),
 });
+
+const briefItem = z.object({
+  text: text(2000).min(1),
+  basis: z.enum(['provided', 'suggested', 'yours']),
+  evidence: z.string().max(5000),
+});
+const briefList = z.array(briefItem).max(40);
+
+export const briefPut = z.object({
+  content: z.object({
+    purpose: briefItem,
+    background: briefList,
+    previousDiscussions: briefList,
+    talkingPoints: briefList,
+    questions: briefList,
+    challenges: briefList,
+    desiredOutcomes: briefList,
+    nextSteps: briefList,
+  }),
+});

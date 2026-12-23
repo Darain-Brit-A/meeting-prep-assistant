@@ -1,4 +1,4 @@
-export type Basis = 'provided' | 'suggested';
+export type Basis = 'provided' | 'suggested' | 'yours';
 
 export interface BriefItem {
   text: string;

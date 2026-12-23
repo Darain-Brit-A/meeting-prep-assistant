@@ -1,7 +1,7 @@
 import type { DatabaseSync, SQLInputValue } from 'node:sqlite';
 import type { z } from 'zod';
 import type {
-  ActionItem, AgendaItem, Brief, BriefContent, Decision, EmailDraft, Insights, Meeting,
+  ActionItem, AgendaItem, Brief, BriefContent, BriefItem, Decision, EmailDraft, Insights, Meeting,
   MeetingDetail, MeetingSummary, Notes, Participant,
 } from '@/lib/types';
 import { transaction } from './db';
@@ -195,6 +195,29 @@ export function saveBrief(db: DatabaseSync, meetingId: number, content: BriefCon
      ON CONFLICT (meeting_id) DO UPDATE SET content = excluded.content, model = excluded.model,
        generated_at = excluded.generated_at`,
   ).run(meetingId, JSON.stringify(content), model, new Date().toISOString());
+}
+
+/**
+ * A source label survives only on a line that is exactly what the server stored. Anything
+ * new or changed is the user's own wording, whatever the client claims about it.
+ */
+export function editBrief(db: DatabaseSync, meetingId: number, content: BriefContent): Brief {
+  const current = getBrief(db, meetingId);
+  if (!current) throw notFound('Brief');
+  const keep = (item: BriefItem, stored: BriefItem[]): BriefItem =>
+    stored.find((s) => s.text === item.text && s.basis === item.basis && s.evidence === item.evidence) ?? {
+      text: item.text, basis: 'yours', evidence: '',
+    };
+  const next = Object.fromEntries(
+    Object.entries(content).map(([key, value]) => {
+      const stored = current.content[key as keyof BriefContent];
+      return [key, Array.isArray(value)
+        ? value.map((item) => keep(item, stored as BriefItem[]))
+        : keep(value, [stored as BriefItem])];
+    }),
+  ) as unknown as BriefContent;
+  db.prepare('UPDATE briefs SET content = ? WHERE meeting_id = ?').run(JSON.stringify(next), meetingId);
+  return { ...current, content: next };
 }
 
 export const getAgenda = (db: DatabaseSync, meetingId: number) =>

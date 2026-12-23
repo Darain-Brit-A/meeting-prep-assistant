@@ -1,8 +1,8 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { ActionItem, AgendaItem, Brief, MeetingDetail, MeetingSummary, Participant } from '@/lib/types';
-import { handleApi } from '@/server/api';
 import { openDatabase, setDb } from '@/server/db';
 import { startFakeAnthropic } from './fake-anthropic.mjs';
+import { call } from './helpers';
 
 let fake: { url: string; close: () => void; state: { mode: string | number; requests: Record<string, never>[] } };
 
@@ -18,19 +18,6 @@ beforeEach(() => {
   fake.state.mode = 'ok';
   fake.state.requests.length = 0;
 });
-
-async function call<T = never>(method: string, path: string, body?: unknown, headers: Record<string, string> = {}) {
-  const response = await handleApi(
-    new Request(`http://localhost:3000/api/${path}`, {
-      method,
-      headers: { host: 'localhost:3000', ...(body === undefined ? {} : { 'content-type': 'application/json' }), ...headers },
-      body: body === undefined ? (method === 'GET' ? undefined : '') : typeof body === 'string' ? body : JSON.stringify(body),
-    }),
-  );
-  const text = await response.text();
-  const json = response.headers.get('content-type')?.includes('json') ? JSON.parse(text) : null;
-  return { status: response.status, data: json?.data as T, error: json?.error as { code: string; message: string }, text };
-}
 
 async function seed() {
   const ada = (await call<Participant>('POST', 'participants', {
