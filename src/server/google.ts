@@ -133,6 +133,9 @@ async function google<T>(db: DatabaseSync, url: string, schema: z.ZodType<T>, me
     access.delete(db);
     throw reconnect();
   }
+  if (response.status === 404 || response.status === 410) {
+    throw new AppError(502, 'GOOGLE_GONE', 'Google could not find that item.');
+  }
   if (!response.ok) {
     throw new AppError(502, 'GOOGLE_ERROR',
       response.status === 403 ? 'Google refused. Check that the Calendar and Gmail APIs are enabled for your project.'
@@ -144,6 +147,7 @@ async function google<T>(db: DatabaseSync, url: string, schema: z.ZodType<T>, me
 const when = z.object({ date: z.string().optional(), dateTime: z.string().optional(), timeZone: z.string().optional() });
 const eventSchema = z.object({
   id: z.string(),
+  iCalUID: z.string().optional(),
   status: z.string().optional(),
   summary: z.string().optional(),
   description: z.string().optional(),
@@ -200,7 +204,12 @@ export async function importCalendar(db: DatabaseSync) {
   const { items } = await google(db, `${endpoint('calendar')}?${query}`, z.object({ items: z.array(eventSchema).default([]) }));
   // Events this app added to Google Calendar are already meetings here.
   const own = new Set(db.prepare("SELECT google_event_id AS id FROM meetings WHERE google_event_id <> ''").all().map((r) => r.id));
-  const events = items.filter((e) => !own.has(e.id)).map(toIcsEvent).filter((e) => e !== null);
+  // A one-off event may already be here from an .ics file, which knows it by its iCalendar UID.
+  const inFile = db.prepare('SELECT 1 FROM meetings WHERE external_id = ?');
+  const events = items
+    .filter((e) => !own.has(e.id) && !(e.iCalUID && !e.recurringEventId && inFile.get(e.iCalUID)))
+    .map(toIcsEvent)
+    .filter((e) => e !== null);
   return importEvents(db, events);
 }
 
@@ -211,11 +220,11 @@ export async function saveEvent(db: DatabaseSync, meetingId: number) {
   const start = zonedToUtc(meeting.date, meeting.time, zone);
   const moment = (date: Date) => ({ dateTime: date.toISOString(), timeZone: zone });
   const row = db.prepare('SELECT google_event_id AS id FROM meetings WHERE id = ?').get(meetingId) as { id: string };
-  const saved = await google(
+  const write = (existing: string) => google(
     db,
-    `${endpoint('calendar')}${row.id ? `/${encodeURIComponent(row.id)}` : ''}?sendUpdates=none`,
+    `${endpoint('calendar')}${existing ? `/${encodeURIComponent(existing)}` : ''}?sendUpdates=none`,
     z.object({ id: z.string(), htmlLink: z.string().optional() }),
-    row.id ? 'PATCH' : 'POST',
+    existing ? 'PATCH' : 'POST',
     {
       summary: meeting.title,
       description: [meeting.objective, meeting.videoUrl].filter(Boolean).join('\n\n'),
@@ -224,6 +233,11 @@ export async function saveEvent(db: DatabaseSync, meetingId: number) {
       end: moment(new Date(start.getTime() + meeting.durationMinutes * 60_000)),
     },
   );
+  const saved = await write(row.id).catch((error) => {
+    // Deleted in Google Calendar since it was saved: make it again.
+    if (row.id && error instanceof AppError && error.code === 'GOOGLE_GONE') return write('');
+    throw error;
+  });
   db.prepare('UPDATE meetings SET google_event_id = ? WHERE id = ?').run(saved.id, meetingId);
   return { link: saved.htmlLink ?? '' };
 }

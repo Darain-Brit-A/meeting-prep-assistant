@@ -6,7 +6,7 @@ import { startFakeGoogle } from './fake-google.mjs';
 import { call } from './helpers';
 
 interface Sent { method: string; path: string; body: string }
-let fake: { url: string; close: () => void; state: { requests: Sent[]; events: object[]; expired: boolean } };
+let fake: { url: string; close: () => void; state: { requests: Sent[]; events: object[]; expired: boolean; deleted: boolean } };
 beforeAll(async () => {
   fake = await startFakeGoogle();
   Object.assign(process.env, { GOOGLE_CLIENT_ID: 'client', GOOGLE_CLIENT_SECRET: 'secret', GOOGLE_BASE_URL: fake.url });
@@ -19,7 +19,7 @@ afterAll(() => {
 });
 beforeEach(() => {
   setDb(openDatabase(':memory:'));
-  Object.assign(fake.state, { requests: [], events: [], expired: false });
+  Object.assign(fake.state, { requests: [], events: [], expired: false, deleted: false });
 });
 
 const get = (path: string) => handleApi(new Request(`http://localhost:3000/api/${path}`, { headers: { host: 'localhost:3000' } }));
@@ -101,5 +101,22 @@ describe('Google actions', () => {
     expect(writes.map((r: Sent) => r.method)).toEqual(['POST', 'PATCH']);
     expect(JSON.parse(writes[0].body)).toMatchObject({ start: { dateTime: '2030-01-01T08:00:00.000Z', timeZone: 'Europe/Paris' } });
     expect(JSON.parse(writes[0].body).attendees).toBeUndefined();
+  });
+
+  it('creates the event again if it was deleted in Google', async () => {
+    await connect();
+    const meeting = await create();
+    await call('POST', `meetings/${meeting.id}/google/event`, {});
+    fake.state.deleted = true;
+    expect((await call('POST', `meetings/${meeting.id}/google/event`, {})).status).toBe(201);
+    const writes = fake.state.requests.filter((r: Sent) => r.path.includes('/events'));
+    expect(writes.map((r: Sent) => r.method)).toEqual(['POST', 'PATCH', 'POST']);
+  });
+
+  it('does not import an event already brought in from a calendar file', async () => {
+    await connect();
+    await call('POST', 'import/ics', { content: ['BEGIN:VEVENT', 'UID:same@google.com', 'DTSTART:20300201T090000Z', 'END:VEVENT'].join('\r\n') });
+    fake.state.events = [{ id: 'g1', iCalUID: 'same@google.com', start: { dateTime: '2030-02-01T09:00:00Z' } }];
+    expect((await call('POST', 'google/calendar/import', {})).data).toMatchObject({ created: 0 });
   });
 });

@@ -2,8 +2,8 @@
 import { createServer } from 'node:http';
 
 export function startFakeGoogle(port = 0) {
-  /** @type {{ requests: { method: string, path: string, body: string, auth?: string }[], events: object[], expired: boolean }} */
-  const state = { requests: [], events: [], expired: false };
+  /** @type {{ requests: { method: string, path: string, body: string, auth?: string }[], events: object[], expired: boolean, deleted: boolean }} */
+  const state = { requests: [], events: [], expired: false, deleted: false };
   const server = createServer((request, response) => {
     let raw = '';
     request.on('data', (chunk) => (raw += chunk));
@@ -23,6 +23,7 @@ export function startFakeGoogle(port = 0) {
       if (url.pathname === '/gmail/v1/users/me/drafts') return send(200, { id: 'draft-1' });
       if (url.pathname.startsWith('/calendar/v3/calendars/primary/events')) {
         if (request.method === 'GET') return send(200, { items: state.events });
+        if (state.deleted && request.method === 'PATCH') return send(410, {});
         return send(200, { id: 'event-9', htmlLink: 'https://calendar.google.com/event?eid=x' });
       }
       send(404, {});

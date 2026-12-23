@@ -203,7 +203,8 @@ export async function handleApi(request: Request): Promise<Response> {
     if (!handler) throw new AppError(404, 'NOT_FOUND', 'No such endpoint.');
     const result = await handler({
       db: getDb(), request, id, query: url.searchParams,
-      origin: `${url.protocol}//${request.headers.get('host') ?? url.host}`, body: (schema) => readBody(request, schema),
+      // Behind an HTTPS proxy the browser's address differs in scheme from what the server sees.
+      origin: `${request.headers.get('x-forwarded-proto') === 'https' ? 'https:' : url.protocol}//${request.headers.get('host') ?? url.host}`, body: (schema) => readBody(request, schema),
     });
     if (result instanceof Response) return result; // file downloads
     return Response.json({ data: result ?? null }, { status: request.method === 'POST' ? 201 : 200 });

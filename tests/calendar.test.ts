@@ -76,3 +76,14 @@ describe('calendar import', () => {
     expect((await call('POST', 'import/ics', { content: 'hello' })).error.code).toBe('NO_EVENTS');
   });
 });
+
+describe('calendar files with bad entries', () => {
+  it('imports the good events and skips the impossible ones', async () => {
+    const content = [
+      'BEGIN:VEVENT', 'UID:bad', 'DTSTART:20301399T100000', 'END:VEVENT',
+      'BEGIN:VEVENT', 'UID:good', 'DTSTART:20300101T100000', 'ATTENDEE:mailto:@nowhere', 'END:VEVENT',
+    ].join('\r\n');
+    const { data } = await call('POST', 'import/ics', { content });
+    expect(data).toMatchObject({ created: 1, skipped: 1 });
+  });
+});

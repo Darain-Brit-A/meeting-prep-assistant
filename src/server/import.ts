@@ -27,19 +27,7 @@ export function importEvents(db: DatabaseSync, events: IcsEvent[]) {
         skipped++;
         continue;
       }
-      const participantIds = event.attendees.slice(0, 100).map((attendee) => {
-        const key = attendee.email.toLowerCase();
-        let id = people.get(key);
-        if (id === undefined) {
-          const email = S.participantCreate.shape.email.safeParse(attendee.email);
-          id = repo.createParticipant(db, S.participantCreate.parse({
-            name: attendee.name.slice(0, 120), email: email.success ? email.data : '',
-          })).id;
-          people.set(key, id);
-        }
-        return id;
-      });
-      const id = repo.insertMeeting(db, S.meetingCreate.parse({
+      const fields = S.meetingCreate.safeParse({
         title: event.title.slice(0, 200),
         date: event.date,
         time: event.time,
@@ -48,8 +36,27 @@ export function importEvents(db: DatabaseSync, events: IcsEvent[]) {
         context: event.description.slice(0, 10_000),
         location: event.location.slice(0, 300),
         videoUrl: event.videoUrl.length <= 500 ? event.videoUrl : '',
-        participantIds,
-      }));
+      });
+      // One impossible date must not lose the rest of the file.
+      if (!fields.success) {
+        skipped++;
+        continue;
+      }
+      const participantIds = event.attendees.slice(0, 100).flatMap((attendee) => {
+        const key = attendee.email.toLowerCase();
+        let id = people.get(key);
+        if (id === undefined) {
+          const email = S.participantCreate.shape.email.safeParse(attendee.email);
+          const person = S.participantCreate.safeParse({
+            name: attendee.name.slice(0, 120), email: email.success ? email.data : '',
+          });
+          if (!person.success) return [];
+          id = repo.createParticipant(db, person.data).id;
+          people.set(key, id);
+        }
+        return id;
+      });
+      const id = repo.insertMeeting(db, { ...fields.data, participantIds: [...new Set(participantIds)] });
       db.prepare('UPDATE meetings SET external_id = ? WHERE id = ?').run(event.uid, id);
       created++;
     }
