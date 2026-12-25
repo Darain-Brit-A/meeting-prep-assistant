@@ -68,6 +68,7 @@ const describeAction = (a: ActionItem) =>
   `- ${a.description} (owner: ${a.assigneeName || 'unassigned'}${a.dueDate ? `, due ${a.dueDate}` : ''}, ${a.status})`;
 
 const HISTORY_FIELD_CHARS = 40_000;
+const HISTORY_MEETINGS = 5;
 
 /**
  * Bounds what each earlier meeting adds to a request. The end is favoured, because that is
@@ -82,26 +83,25 @@ function clip(value: string) {
 /** `text` goes to the model; `facts` holds only what the user typed, never earlier AI output. */
 function describeHistory(db: DatabaseSync, meeting: Meeting) {
   const facts: string[] = [];
-  const text = repo
-    .relatedHistory(db, meeting)
-    .map((past) => {
-      const { summary, notes, transcript } = repo.getNotes(db, past.id);
-      const decisions = repo.getDecisions(db, past.id).map((d) => `- ${d.text}`).join('\n');
-      const open = repo.listActions(db, { meetingId: past.id, status: 'open' });
-      if (!summary && !notes && !transcript && !decisions && !open.length) return '';
-      facts.push(notes, transcript, ...open.filter((a) => a.source === 'manual').map((a) => a.description));
-      return [
-        `Previous meeting "${past.title}" on ${past.date}`,
-        clip(notes),
-        clip(transcript),
-        summary && `AI summary: ${summary}`,
-        decisions && `Decisions:\n${decisions}`,
-        open.length && `Still open:\n${open.map(describeAction).join('\n')}`,
-      ].filter(Boolean).join('\n');
-    })
-    .filter(Boolean)
-    .join('\n\n');
-  return { text, facts };
+  const texts: string[] = [];
+  // Counted after skipping blank meetings, so a recurring series cannot hide older notes.
+  for (const past of repo.relatedHistory(db, meeting)) {
+    if (texts.length === HISTORY_MEETINGS) break;
+    const { summary, notes, transcript } = repo.getNotes(db, past.id);
+    const decisions = repo.getDecisions(db, past.id).map((d) => `- ${d.text}`).join('\n');
+    const open = repo.listActions(db, { meetingId: past.id, status: 'open' });
+    if (!summary && !notes && !transcript && !decisions && !open.length) continue;
+    facts.push(notes, transcript, ...open.filter((a) => a.source === 'manual').map((a) => a.description));
+    texts.push([
+      `Previous meeting "${past.title}" on ${past.date}`,
+      clip(notes),
+      clip(transcript),
+      summary && `AI summary: ${summary}`,
+      decisions && `Decisions:\n${decisions}`,
+      open.length && `Still open:\n${open.map(describeAction).join('\n')}`,
+    ].filter(Boolean).join('\n'));
+  }
+  return { text: texts.join('\n\n'), facts };
 }
 
 function meetingRecords(db: DatabaseSync, meeting: Meeting) {

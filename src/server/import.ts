@@ -19,7 +19,8 @@ export function importIcs(db: DatabaseSync, content: string) {
   if (events.length > MAX_EVENTS) {
     throw new AppError(422, 'TOO_MANY_EVENTS', `That file has ${events.length} events. Import at most ${MAX_EVENTS} at a time.`);
   }
-  const result = importEvents(db, events);
+  // Left out, as they are when importing from Google.
+  const result = importEvents(db, events.filter((e) => !e.cancelled));
   return { ...result, unreadable: result.unreadable + dropped };
 }
 

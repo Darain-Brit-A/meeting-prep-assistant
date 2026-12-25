@@ -11,6 +11,7 @@ export interface IcsEvent {
   location: string;
   videoUrl: string;
   recurring: boolean;
+  cancelled?: boolean;
   attendees: { name: string; email: string }[];
 }
 
@@ -81,6 +82,7 @@ export function parseIcs(content: string): IcsEvent[] {
           location,
           videoUrl: `${url} ${location} ${description}`.match(VIDEO_LINK)?.[0] ?? '',
           recurring: Boolean(first('RRULE')),
+          ...(first('STATUS')?.value.toUpperCase() === 'CANCELLED' && { cancelled: true }),
           attendees: props
             .filter((p) => p.name === 'ATTENDEE' && /^mailto:/i.test(p.value) && p.params.CUTYPE !== 'RESOURCE')
             .map((p) => {

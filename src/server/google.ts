@@ -201,7 +201,15 @@ export async function importCalendar(db: DatabaseSync) {
     orderBy: 'startTime',
     maxResults: '100',
   });
-  const { items } = await google(db, `${endpoint('calendar')}?${query}`, z.object({ items: z.array(eventSchema).default([]) }));
+  const page = z.object({ items: z.array(eventSchema).default([]), nextPageToken: z.string().optional() });
+  const items: z.infer<typeof eventSchema>[] = [];
+  // Ten pages is far beyond any real month, and stops a runaway loop.
+  for (let count = 0; count < 10; count++) {
+    const next = await google(db, `${endpoint('calendar')}?${query}`, page);
+    items.push(...next.items);
+    if (!next.nextPageToken) break;
+    query.set('pageToken', next.nextPageToken);
+  }
   // Events this app added to Google Calendar are already meetings here.
   const own = new Set(db.prepare("SELECT google_event_id AS id FROM meetings WHERE google_event_id <> ''").all().map((r) => r.id));
   // A one-off event may already be here from an .ics file, which knows it by its iCalendar UID.

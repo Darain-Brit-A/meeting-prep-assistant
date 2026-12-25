@@ -146,7 +146,9 @@ function assertLocalRequest(request: Request) {
   }
   if (request.method === 'GET') return;
   const origin = request.headers.get('origin');
-  if (request.headers.get('sec-fetch-site') === 'cross-site' || (origin && new URL(origin).host !== host)) {
+  // A sandboxed or file page sends the origin "null", which is not a URL.
+  const foreign = origin !== null && (!URL.canParse(origin) || new URL(origin).host !== host);
+  if (request.headers.get('sec-fetch-site') === 'cross-site' || foreign) {
     throw new AppError(403, 'FORBIDDEN_ORIGIN', 'Cross-site requests are not allowed.');
   }
 }

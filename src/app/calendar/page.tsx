@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { Button, ErrorNote, PageHead } from '@/components/ui';
 import { api, useAction, useApi } from '@/lib/api-client';
-import { formatDate, monthGrid, todayIso } from '@/lib/format';
+import { formatDate, formatTime, monthGrid, todayIso } from '@/lib/format';
 import type { MeetingSummary } from '@/lib/types';
 
 export default function Calendar() {
@@ -59,7 +59,7 @@ export default function Calendar() {
                 <span className="long">{formatDate(day, { weekday: 'long', day: 'numeric', month: 'short' })}</span>
               </time>
               {items.map((m) => (
-                <Link key={m.id} href={`/meetings/${m.id}`} className={m.status}>{m.time} {m.title}</Link>
+                <Link key={m.id} href={`/meetings/${m.id}`} className={m.status}>{formatTime(m)} {m.title}</Link>
               ))}
             </div>
           );

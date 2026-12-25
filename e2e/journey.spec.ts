@@ -145,6 +145,32 @@ test('imports a calendar file, uploads a transcript, asks and searches', async (
   await expect(page.getByText('No matches')).toBeVisible();
 });
 
+test('the calendar names the zone of a meeting set elsewhere', async () => {
+  const now = new Date();
+  const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-15`;
+  await page.request.post('/api/meetings', { data: { title: 'Island call', date, time: '09:00', timezone: 'Pacific/Kiritimati' } });
+  await page.goto('/calendar');
+  await expect(page.getByRole('link', { name: 'Island call' })).toContainText('09:00 (Pacific/Kiritimati)');
+});
+
+test('adding a name that already exists selects that person', async () => {
+  await page.goto('/meetings/new');
+  await expect(page.getByRole('checkbox', { name: 'Sample Person' })).toBeVisible();
+  const before = await page.getByRole('checkbox').count();
+  await page.getByLabel('New participant name').fill('  sample person ');
+  await page.getByRole('button', { name: 'Add person' }).click();
+  await expect(page.getByRole('checkbox', { name: 'Sample Person' })).toBeChecked();
+  await expect(page.getByLabel('New participant name')).toHaveValue('');
+  expect(await page.getByRole('checkbox').count()).toBe(before);
+});
+
+test('an agenda item without minutes is explained in plain words', async () => {
+  await page.goto('/meetings/1?tab=agenda');
+  await page.getByLabel('Item 1 minutes').fill('');
+  await page.getByRole('button', { name: 'Save agenda' }).click();
+  await expect(page.getByRole('tabpanel').getByRole('alert')).toHaveText('Item 1 needs a title and at least 1 minute.');
+});
+
 const PATHS = ['/', '/calendar', '/people', '/people/1', '/actions', '/history', '/integrations', '/meetings/new', '/meetings/1',
   '/meetings/1?tab=people', '/meetings/1?tab=agenda', '/meetings/1?tab=notes', '/meetings/1?tab=follow-up', '/meetings/1?tab=ask'];
 

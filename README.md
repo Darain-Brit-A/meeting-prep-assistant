@@ -44,7 +44,7 @@ $env:ANTHROPIC_BASE_URL='http://127.0.0.1:4010'; $env:ANTHROPIC_API_KEY='fake'; 
 7. **Ask**: ask a question about a meeting and its history. Quotes are checked against your records; nothing is saved.
 
 On **Calendar**, **Import .ics** adds meetings and guests from an exported calendar or invitation. Events already
-imported are skipped. Repeating events come in once, on their first date.
+imported are skipped, and cancelled ones are left out. Repeating events come in once, on their first date.
 
 **Schedule follow-up** on a meeting starts a new one with the same people. **Settings** downloads all your data as JSON.
 
@@ -72,7 +72,7 @@ The Workspace, Calendar, History and Action items pages give the overview.
 4. Put its ID and secret in `.env.local` as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, restart, then choose
    **Connect Google** in Settings.
 
-You can then import the next 30 days (at most 100 events), save a meeting to your calendar (no guests are added,
+You can then import the next 30 days (at most 1,000 events), save a meeting to your calendar (no guests are added,
 so nobody is emailed) and put a saved follow-up in your Gmail drafts. The app never sends mail, although Google's
 `gmail.compose` permission would technically allow it. **Disconnect** removes and revokes the sign-in.
 While the consent screen is in testing mode, Google ends the sign-in after about a week; connect again.

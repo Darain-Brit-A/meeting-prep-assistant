@@ -52,8 +52,10 @@ export function MeetingForm({ meeting, from }: { meeting?: MeetingDetail; from?:
 
   const addPerson = () =>
     add.run('add', async () => {
-      const person = await api<Participant>('participants', { method: 'POST', body: { name: newName } });
-      setSelected((ids) => [...ids, person.id]);
+      const wanted = newName.trim().toLowerCase();
+      const person = people.data?.find((p) => p.name.toLowerCase() === wanted)
+        ?? (await api<Participant>('participants', { method: 'POST', body: { name: newName } }));
+      setSelected((ids) => [...new Set([...ids, person.id])]);
       setNewName('');
       people.reload();
     });

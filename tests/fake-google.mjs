@@ -22,7 +22,13 @@ export function startFakeGoogle(port = 0) {
       if (url.pathname === '/revoke') return send(200, {});
       if (url.pathname === '/gmail/v1/users/me/drafts') return send(200, { id: 'draft-1' });
       if (url.pathname.startsWith('/calendar/v3/calendars/primary/events')) {
-        if (request.method === 'GET') return send(200, { items: state.events });
+        if (request.method === 'GET') {
+          // Pages like Google does, so a caller that reads only the first page is caught.
+          const size = Number(url.searchParams.get('maxResults')) || 250;
+          const from = Number(url.searchParams.get('pageToken')) || 0;
+          const more = from + size < state.events.length;
+          return send(200, { items: state.events.slice(from, from + size), ...(more ? { nextPageToken: String(from + size) } : {}) });
+        }
         if (state.deleted && request.method === 'PATCH') return send(410, {});
         return send(200, { id: 'event-9', htmlLink: 'https://calendar.google.com/event?eid=x' });
       }

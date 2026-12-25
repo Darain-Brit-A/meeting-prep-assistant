@@ -362,7 +362,7 @@ export function saveEmail(db: DatabaseSync, meetingId: number, email: EmailDraft
 }
 
 /** Earlier meetings that share a participant, newest first. */
-export function relatedHistory(db: DatabaseSync, meeting: Meeting, limit = 5): Meeting[] {
+export function relatedHistory(db: DatabaseSync, meeting: Meeting): Meeting[] {
   return all<Meeting>(
     db,
     `SELECT DISTINCT ${MEETING_COLUMNS.split(', ').map((c) => `m.${c}`).join(', ')}
@@ -370,7 +370,7 @@ export function relatedHistory(db: DatabaseSync, meeting: Meeting, limit = 5): M
      JOIN meeting_participants mp ON mp.meeting_id = m.id
      WHERE mp.participant_id IN (SELECT participant_id FROM meeting_participants WHERE meeting_id = ?)
        AND m.id <> ? AND m.status <> 'cancelled' AND (m.date || 'T' || m.time) < ?
-     ORDER BY m.date DESC, m.time DESC LIMIT ?`,
-    meeting.id, meeting.id, `${meeting.date}T${meeting.time}`, limit,
+     ORDER BY m.date DESC, m.time DESC`,
+    meeting.id, meeting.id, `${meeting.date}T${meeting.time}`,
   );
 }

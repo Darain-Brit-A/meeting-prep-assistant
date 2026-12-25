@@ -79,6 +79,12 @@ describe('Google actions', () => {
     expect((await call<MeetingDetail>('GET', 'meetings/1')).data).toMatchObject({ time: '10:00', timezone: 'Europe/Paris', durationMinutes: 60 });
   });
 
+  it('imports every page of a busy calendar', async () => {
+    await connect();
+    fake.state.events = Array.from({ length: 130 }, (_, i) => ({ id: `e${i}`, start: { dateTime: '2030-02-01T10:00:00Z' } }));
+    expect((await call('POST', 'google/calendar/import', {})).data).toMatchObject({ created: 130 });
+  });
+
   it('creates a Gmail draft without letting a subject add headers', async () => {
     await connect();
     const meeting = await create();

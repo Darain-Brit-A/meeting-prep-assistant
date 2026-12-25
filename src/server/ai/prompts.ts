@@ -29,4 +29,5 @@ due date, and the next step. Use only the records. If something is unknown, omit
 placeholder. Sign off with "Best regards" and no name.`,
 };
 
-export const records = (body: string) => `<records>\n${body.replaceAll('</records>', '')}\n</records>`;
+// Defusing the "<" (not deleting the tag) means the pieces around it cannot join into a new one.
+export const records = (body: string) => `<records>\n${body.replace(/<(?=\s*\/?\s*records)/gi, '‹')}\n</records>`;

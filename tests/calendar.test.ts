@@ -83,6 +83,11 @@ describe('calendar import', () => {
     expect((await call('POST', 'import/ics', { content })).error.code).toBe('UNREADABLE_EVENTS');
   });
 
+  it('leaves out events that were cancelled', async () => {
+    const content = `${invite}\r\n${event('UID:off\r\nSTATUS:CANCELLED\r\nDTSTART:20300101T100000Z')}`;
+    expect((await call('POST', 'import/ics', { content })).data).toMatchObject({ created: 1, unreadable: 0 });
+  });
+
   it('says when a file holds no events', async () => {
     expect((await call('POST', 'import/ics', { content: 'hello' })).error.code).toBe('NO_EVENTS');
   });

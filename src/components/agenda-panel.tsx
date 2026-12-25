@@ -38,12 +38,14 @@ export function AgendaPanel({ meeting, onChange }: { meeting: MeetingDetail; onC
     action.run('generate', async () => accept(await api(`meetings/${meeting.id}/agenda`, { method: 'POST' })));
   };
   const save = () =>
-    action.run('save', async () =>
+    action.run('save', async () => {
+      const bad = rows.findIndex((r) => !r.title.trim() || !(r.durationMinutes >= 1));
+      if (bad >= 0) throw new Error(`Item ${bad + 1} needs a title and at least 1 minute.`);
       accept(await api(`meetings/${meeting.id}/agenda`, {
         method: 'PUT',
         body: { items: rows.map((r) => ({ title: r.title, description: r.description, durationMinutes: r.durationMinutes, owner: r.owner })) },
-      })),
-    );
+      }));
+    });
 
   return (
     <section>
