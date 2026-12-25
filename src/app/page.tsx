@@ -50,17 +50,16 @@ export default function Workspace() {
           <h2>Coming up</h2>
           {later.length ? <ul className="list">{later.slice(0, 8).map((m) => <MeetingRow key={m.id} meeting={m} />)}</ul>
             : <p className="muted">Nothing else scheduled.</p>}
-          <h2>AI briefs</h2>
+          <h2>Briefs</h2>
           {briefs.length ? (
-            <div className="cards">
+            <ul className="list">
               {briefs.slice(0, 4).map((m) => (
-                <Link key={m.id} href={`/meetings/${m.id}`} className="card brief-card">
-                  <strong>{m.title}</strong>
+                <li key={m.id} className="mini">
+                  <Link href={`/meetings/${m.id}`}>{m.title}</Link>
                   <span>{m.briefPurpose}</span>
-                  <small className="muted">{formatDate(m.date)}</small>
-                </Link>
+                </li>
               ))}
-            </div>
+            </ul>
           ) : <p className="muted">Briefs for upcoming meetings appear here once generated.</p>}
         </section>
         <aside>

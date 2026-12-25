@@ -29,6 +29,13 @@ export function zonedToUtc(date: string, time: string, zone: string): Date {
   return new Date(wall - offsetAt(guess, zone) * 60_000);
 }
 
+/** The clock time `minutes` after `start` ("HH:MM"), wrapping at midnight. */
+export function clockAfter(start: string, minutes: number): string {
+  const [h, m] = start.split(':').map(Number);
+  const total = (h * 60 + m + minutes) % 1440;
+  return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+}
+
 /** `today`, or the first day after it on which `time` in `zone` is still to come. */
 export function nextDate(today: string, time: string, zone: string, now = new Date()): string {
   let date = today;

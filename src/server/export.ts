@@ -1,20 +1,15 @@
 import type { AgendaItem, MeetingDetail } from '@/lib/types';
 import { toIcs } from '@/lib/links';
-
-const clock = (start: string, offset: number) => {
-  const [h, m] = start.split(':').map(Number);
-  const total = (h * 60 + m + offset) % 1440;
-  return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
-};
+import { clockAfter } from '@/lib/time';
 
 export function agendaText(meeting: MeetingDetail): string {
   let elapsed = 0;
   const rows = meeting.agenda.map((item: AgendaItem) => {
-    const from = clock(meeting.time, elapsed);
+    const from = clockAfter(meeting.time, elapsed);
     elapsed += item.durationMinutes;
     const owner = item.owner ? `, ${item.owner}` : '';
     const detail = item.description ? `\n  ${item.description}` : '';
-    return `- ${from} to ${clock(meeting.time, elapsed)} (${item.durationMinutes} min${owner}): ${item.title}${detail}`;
+    return `- ${from} to ${clockAfter(meeting.time, elapsed)} (${item.durationMinutes} min${owner}): ${item.title}${detail}`;
   });
   return [
     `# Agenda: ${meeting.title}`,

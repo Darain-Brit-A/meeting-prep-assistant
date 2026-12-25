@@ -8,15 +8,16 @@ import { Button, Empty, ErrorNote } from './ui';
 
 export function Claim({ item }: { item: BriefItem }) {
   if (item.basis === 'provided') {
-    return <>{item.text} <mark className="quote">“{item.evidence}”</mark></>;
+    return <>{item.text} <span className="source"><mark className="quote">“{item.evidence}”</mark></span></>;
   }
   return item.basis === 'suggested' ? <span className="suggested">{item.text}</span> : <>{item.text}</>;
 }
 
 export const Legend = () => (
   <p className="legend">
-    <mark>Highlighted words</mark> are copied from your records; the sentence beside them is AI wording, so check it fits.
-    <span className="suggested">Dotted underline</span> is an AI suggestion, not a verified fact. Plain lines are your own edits.
+    <span><mark>Highlighted</mark> is copied from your records. The line above it is AI wording, so check it fits.</span>
+    <span><span className="suggested">Dotted underline</span> is an AI suggestion, not a fact.</span>
+    <span>Plain lines are your edits.</span>
   </p>
 );
 
@@ -65,10 +66,12 @@ export function BriefPanel({ meeting, onChange }: { meeting: MeetingDetail; onCh
       ) : (
         <article className="card brief">
           <Legend />
-          <h3>Purpose</h3>
-          <p><Claim item={brief.content.purpose} /></p>
+          <div className="brief-section purpose">
+            <h3>Purpose</h3>
+            <p><Claim item={brief.content.purpose} /></p>
+          </div>
           {SECTIONS.map(([key, label, empty]) => (
-            <div key={key}>
+            <div key={key} className="brief-section">
               <h3>{label}</h3>
               {brief.content[key].length ? (
                 <ul>{brief.content[key].map((item, i) => <li key={i}><Claim item={item} /></li>)}</ul>
@@ -77,9 +80,9 @@ export function BriefPanel({ meeting, onChange }: { meeting: MeetingDetail; onCh
               )}
             </div>
           ))}
-          <p className="muted small">
+          <footer className="muted small">
             Generated {new Date(brief.generatedAt).toLocaleString()} by {brief.model}. Check it before relying on it.
-          </p>
+          </footer>
         </article>
       )}
     </section>

@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { api, useAction, useUnsavedWarning } from '@/lib/api-client';
+import { clockAfter } from '@/lib/time';
 import type { AgendaItem, MeetingDetail } from '@/lib/types';
 import { Button, Empty, ErrorNote } from './ui';
 
@@ -81,7 +82,9 @@ export function AgendaPanel({ meeting, onChange }: { meeting: MeetingDetail; onC
           </p>
           <ol className="agenda">
             {rows.map((r, i) => (
-              <li key={r.key} className="card">
+              <li key={r.key}>
+                <span className="start">{clockAfter(meeting.time, rows.slice(0, i).reduce((sum, x) => sum + (x.durationMinutes || 0), 0))}</span>
+                <div>
                 <div className="agenda-main">
                   <input aria-label={`Item ${i + 1} title`} value={r.title} maxLength={200} placeholder="Topic" onChange={(e) => patch(i, { title: e.target.value })} />
                   <input aria-label={`Item ${i + 1} minutes`} type="number" min={1} max={1440} value={r.durationMinutes || ''} onChange={(e) => patch(i, { durationMinutes: Math.trunc(Number(e.target.value)) })} />
@@ -95,6 +98,7 @@ export function AgendaPanel({ meeting, onChange }: { meeting: MeetingDetail; onC
                   <Button variant="quiet" disabled={i === 0} onClick={() => move(i, -1)}>Move up</Button>
                   <Button variant="quiet" disabled={i === rows.length - 1} onClick={() => move(i, 1)}>Move down</Button>
                   <Button variant="quiet" onClick={() => edit(rows.filter((_, x) => x !== i))}>Remove</Button>
+                </div>
                 </div>
               </li>
             ))}

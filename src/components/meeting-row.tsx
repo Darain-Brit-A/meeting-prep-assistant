@@ -7,14 +7,13 @@ const STEPS: [keyof Readiness, string][] = [
 ];
 
 export function ReadinessMeter({ readiness }: { readiness: Readiness }) {
-  const done = STEPS.filter(([key]) => readiness[key]).length;
+  const missing = STEPS.filter(([key]) => !readiness[key]).map(([, label]) => label.toLowerCase());
   return (
-    <div className="readiness" aria-label={`Preparation: ${done} of ${STEPS.length} done`}>
-      {STEPS.map(([key, label]) => (
-        <span key={key} className={readiness[key] ? 'done' : ''}>
-          {label}<span className="sr-only">{readiness[key] ? ' ready' : ' missing'}</span>
-        </span>
-      ))}
+    <div className="readiness">
+      <span className="meter" aria-hidden>
+        {STEPS.map(([key]) => <i key={key} className={readiness[key] ? 'done' : ''} />)}
+      </span>
+      <span>{missing.length ? `Needs ${missing.join(', ')}` : 'Ready'}</span>
     </div>
   );
 }

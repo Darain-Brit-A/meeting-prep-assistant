@@ -1,7 +1,8 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { Fragment, useState, type FormEvent } from 'react';
 import { api, useAction, useUnsavedWarning } from '@/lib/api-client';
+import { formatDate } from '@/lib/format';
 import { gmailComposeUrl, mailtoUrl } from '@/lib/links';
 import type { EmailDraft, MeetingDetail } from '@/lib/types';
 import { ActionList } from './action-list';
@@ -61,14 +62,16 @@ export function FollowUpPanel({ google, meeting, onChange, reload }: { google: b
       {owners.length > 0 && (
         <div className="card">
           <h3>Open commitments</h3>
-          <ul>
+          <dl className="commitments">
             {[...new Set(owners.map((a) => a.assigneeName || 'Unassigned'))].map((name) => (
-              <li key={name}>
-                <strong>{name}:</strong>{' '}
-                {owners.filter((a) => (a.assigneeName || 'Unassigned') === name).map((a) => `${a.description}${a.dueDate ? ` (by ${a.dueDate})` : ''}`).join('; ')}
-              </li>
+              <Fragment key={name}>
+                <dt>{name}</dt>
+                <dd>
+                  {owners.filter((a) => (a.assigneeName || 'Unassigned') === name).map((a) => `${a.description}${a.dueDate ? ` (by ${formatDate(a.dueDate, { day: 'numeric', month: 'short', year: 'numeric' })})` : ''}`).join('; ')}
+                </dd>
+              </Fragment>
             ))}
-          </ul>
+          </dl>
         </div>
       )}
 
