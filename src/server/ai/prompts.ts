@@ -30,4 +30,4 @@ placeholder. Sign off with "Best regards" and no name.`,
 };
 
 // Defusing the "<" (not deleting the tag) means the pieces around it cannot join into a new one.
-export const records = (body: string) => `<records>\n${body.replace(/<(?=\s*\/?\s*records)/gi, '‹')}\n</records>`;
+export const records = (body: string) => `<records>\n${body.replace(/<(?=\s*(?:\/\s*)?records)/gi, '‹')}\n</records>`;

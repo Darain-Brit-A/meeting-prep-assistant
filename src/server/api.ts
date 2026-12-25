@@ -69,7 +69,13 @@ const routes: Record<string, Handler> = {
       'meeting-prep-data.json',
     ),
 
-  'GET google/connect': ({ origin }) => Response.redirect(google.consentUrl(origin), 302),
+  'GET google/connect': ({ origin, request }) => {
+    // A GET skips the cross-site check below, and this one starts something.
+    if (request.headers.get('sec-fetch-site') === 'cross-site') {
+      throw new AppError(403, 'FORBIDDEN_ORIGIN', 'Cross-site requests are not allowed.');
+    }
+    return Response.redirect(google.consentUrl(origin), 302);
+  },
   'GET google/callback': async ({ db, origin, query }) => {
     const ok = await google.finishSignIn(db, query.get('state') ?? '', query.get('code') ?? '');
     return Response.redirect(`${origin}/integrations?google=${ok ? 'connected' : 'failed'}`, 302);

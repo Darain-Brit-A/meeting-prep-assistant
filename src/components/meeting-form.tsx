@@ -110,6 +110,7 @@ export function MeetingForm({ meeting, from }: { meeting?: MeetingDetail; from?:
                 }
               />
               {p.name}
+              {p.email && <small>{p.email}</small>}
               {p.organization && <small>{p.organization}</small>}
             </label>
           ))}

@@ -50,7 +50,8 @@ export function consentUrl(origin: string): string {
   const state = randomBytes(24).toString('base64url');
   const verifier = randomBytes(48).toString('base64url');
   const redirectUri = `${origin}/api/google/callback`;
-  for (const [key, value] of pending) if (value.expires < Date.now()) pending.delete(key);
+  // Any page can make the browser ask for this, so only the newest few are kept.
+  while (pending.size >= 20) pending.delete(pending.keys().next().value!);
   pending.set(state, { verifier, redirectUri, expires: Date.now() + 10 * 60_000 });
   return `${endpoint('consent')}?${new URLSearchParams({
     client_id,
@@ -100,8 +101,11 @@ export async function disconnect(db: DatabaseSync) {
   const refresh = storedToken(db);
   forget(db);
   access.delete(db);
-  // Best effort: the local copy is already gone if Google cannot be reached.
-  if (refresh) await send(endpoint('revoke'), { method: 'POST', body: new URLSearchParams({ token: refresh }) }).catch(() => {});
+  if (!refresh) return { revoked: true };
+  // The local copy is already gone. Google answers 400 for a token that no longer works.
+  const revoked = await send(endpoint('revoke'), { method: 'POST', body: new URLSearchParams({ token: refresh }) })
+    .then((response) => response.ok || response.status === 400, () => false);
+  return { revoked };
 }
 
 const reconnect = () => new AppError(409, 'GOOGLE_RECONNECT', 'Google access has ended. Connect your account again in Settings.');
@@ -175,7 +179,7 @@ function toIcsEvent(e: z.infer<typeof eventSchema>): IcsEvent | null {
   if (!starts && !e.start.date) return null;
   const at = starts ? wallClock(starts, zone) : { date: e.start.date!, time: '09:00' };
   const length = starts && e.end?.dateTime ? Math.round((Date.parse(e.end.dateTime) - starts.getTime()) / 60_000) : 30;
-  const description = (e.description ?? '').replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '');
+  const description = (e.description ?? '').replace(/<br\s*\/?>/gi, '\n').replace(/<[^<>]+>/g, '');
   return {
     uid: `google:${e.id}`,
     title: e.summary?.trim() || 'Untitled meeting',

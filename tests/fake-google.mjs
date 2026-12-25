@@ -2,7 +2,7 @@
 import { createServer } from 'node:http';
 
 export function startFakeGoogle(port = 0) {
-  /** @type {{ requests: { method: string, path: string, body: string, auth?: string }[], events: object[], expired: boolean, deleted: boolean }} */
+  /** @type {{ requests: { method: string, path: string, body: string, auth?: string }[], events: object[], expired: boolean, deleted: boolean, revokeFails?: boolean }} */
   const state = { requests: [], events: [], expired: false, deleted: false };
   const server = createServer((request, response) => {
     let raw = '';
@@ -19,7 +19,7 @@ export function startFakeGoogle(port = 0) {
         const grant = new URLSearchParams(raw).get('grant_type');
         return send(200, { access_token: 'access-1', expires_in: 3600, ...(grant === 'authorization_code' ? { refresh_token: 'refresh-1' } : {}) });
       }
-      if (url.pathname === '/revoke') return send(200, {});
+      if (url.pathname === '/revoke') return send(state.revokeFails ? 503 : 200, {});
       if (url.pathname === '/gmail/v1/users/me/drafts') return send(200, { id: 'draft-1' });
       if (url.pathname.startsWith('/calendar/v3/calendars/primary/events')) {
         if (request.method === 'GET') {

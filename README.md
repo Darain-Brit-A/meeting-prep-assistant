@@ -100,7 +100,7 @@ While the consent screen is in testing mode, Google ends the sign-in after about
 ## Security and privacy
 
 - The server listens on 127.0.0.1 only. There is no password unless you set `APP_PASSWORD`. It is one shared
-  password, not user accounts: sessions last seven days, and ten wrong guesses block sign-in for 15 minutes.
+  password, not user accounts: sessions last seven days, signing out ends all of them, and ten wrong guesses block sign-in for 15 minutes.
   To reach the app over a network, also put it behind HTTPS and list the host name in `ALLOWED_HOSTS`.
 - The Google sign-in token is stored unencrypted in the database. It is not part of the data download.
 - API requests with another host name or from another site are refused.

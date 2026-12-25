@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { api, useAction } from '@/lib/api-client';
+import { inertMarkdown } from '@/lib/markdown';
 import type { Brief, BriefContent, BriefItem, MeetingDetail } from '@/lib/types';
 import { BriefEditor, SECTIONS } from './brief-editor';
 import { Button, Empty, ErrorNote } from './ui';
@@ -22,9 +23,9 @@ export const Legend = () => (
 );
 
 export function briefToText(title: string, content: BriefContent) {
-  const line = (i: BriefItem) => `- ${i.text}${i.basis === 'suggested' ? ' [AI suggestion]' : i.basis === 'provided' ? ` [your records: “${i.evidence}”]` : ''}`;
+  const line = (i: BriefItem) => `- ${inertMarkdown(i.text)}${i.basis === 'suggested' ? ' [AI suggestion]' : i.basis === 'provided' ? ` [your records: “${inertMarkdown(i.evidence)}”]` : ''}`;
   return [
-    `# Meeting brief: ${title}`, '', '## Purpose', line(content.purpose),
+    `# Meeting brief: ${inertMarkdown(title)}`, '', '## Purpose', line(content.purpose),
     ...SECTIONS.flatMap(([key, label, empty]) => ['', `## ${label}`, ...(content[key].length ? content[key].map(line) : [empty])]),
   ].join('\n');
 }

@@ -17,16 +17,24 @@ function GoogleControls({ configurable, connected, onChange }: { configurable: b
   if (!configurable) {
     return <p className="muted">To connect, add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET to .env.local and restart. The README lists the steps.</p>;
   }
-  // A full page load, not a router push: this API route redirects to Google.
-  // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-  if (!connected) return <p><Button variant="primary" onClick={() => { window.location.href = '/api/google/connect'; }}>Connect Google</Button></p>;
+  if (!connected) {
+    return (
+      <>
+        {message && <p role="status">{message}</p>}
+        {/* A full page load, not a router push: this API route redirects to Google. */}
+        {/* eslint-disable-next-line @next/next/no-location-assign-relative-destination */}
+        <p><Button variant="primary" onClick={() => { window.location.href = '/api/google/connect'; }}>Connect Google</Button></p>
+      </>
+    );
+  }
   const importEvents = () => action.run('import', async () => {
     const result = await api<{ created: number; skipped: number; unreadable: number }>('google/calendar/import', { method: 'POST', body: {} });
     setMessage(`Imported ${result.created}, skipped ${result.skipped} already here` +
       (result.unreadable ? `, could not read ${result.unreadable}` : '') + '.');
   });
   const disconnect = () => action.run('disconnect', async () => {
-    await api('google/disconnect', { method: 'POST', body: {} });
+    const { revoked } = await api<{ revoked: boolean }>('google/disconnect', { method: 'POST', body: {} });
+    setMessage(revoked ? '' : 'Disconnected here, but Google did not confirm. Remove this app at myaccount.google.com/permissions to end its access.');
     onChange();
   });
   return (

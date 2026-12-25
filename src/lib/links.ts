@@ -8,10 +8,15 @@ const VIDEO_PLATFORMS: [RegExp, string][] = [
   [/(^|\.)webex\.com$/, 'Webex'],
 ];
 
+const platformOf = (host: string) => VIDEO_PLATFORMS.find(([pattern]) => pattern.test(host))?.[1];
+
+/** The first link whose host is a video platform. A platform name elsewhere in a link does not count. */
+export const findVideoLink = (text: string) =>
+  text.match(/https:\/\/[^\s<>"]+/gi)?.find((url) => URL.canParse(url) && platformOf(new URL(url).hostname)) ?? '';
+
 export function videoPlatform(url: string): string {
   if (!URL.canParse(url)) return '';
-  const host = new URL(url).hostname;
-  return VIDEO_PLATFORMS.find(([pattern]) => pattern.test(host))?.[1] ?? 'Video call';
+  return platformOf(new URL(url).hostname) ?? 'Video call';
 }
 
 type When = Pick<Meeting, 'date' | 'time' | 'timezone'>;
@@ -46,7 +51,7 @@ export function mailtoUrl(email: EmailDraft): string {
   return `mailto:${encodeURIComponent(email.recipients)}?${query}`;
 }
 
-const icsText = (value: string) => value.replace(/\\/g, '\\\\').replace(/\r?\n/g, '\\n').replace(/([;,])/g, '\\$1');
+const icsText = (value: string) => value.replace(/\\/g, '\\\\').replace(/\r\n?|\n/g, '\\n').replace(/([;,])/g, '\\$1');
 
 /** RFC 5545 limits content lines to 75 octets. */
 function fold(line: string): string {

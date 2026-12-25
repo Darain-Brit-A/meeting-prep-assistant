@@ -1,4 +1,5 @@
-import { createHash, createHmac, scryptSync, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
+import { getDb } from './db';
 import { AppError } from './errors';
 
 /** Optional single password. Without APP_PASSWORD the app is open to this computer. */
@@ -9,11 +10,24 @@ const WINDOW_MS = 15 * 60_000;
 
 export const passwordRequired = () => Boolean(process.env.APP_PASSWORD);
 
-let cached: { password: string; key: Buffer } | undefined;
-/** Sessions are signed with a key derived from the password, so changing it signs everyone out. */
+/** A random value kept with the data. A cookie alone cannot test a password guess without it. */
+function sessionSecret(): string {
+  const db = getDb();
+  const read = () => db.prepare("SELECT secret FROM connections WHERE provider = 'session'").get() as { secret: string } | undefined;
+  const stored = read();
+  if (stored) return stored.secret;
+  db.prepare("INSERT OR IGNORE INTO connections (provider, secret) VALUES ('session', ?)").run(randomBytes(32).toString('base64'));
+  return read()!.secret;
+}
+
+let cached: { password: string; secret: string; key: Buffer } | undefined;
+/** Sessions end when the password changes, or when signing out replaces the secret. */
 function key(): Buffer {
   const password = process.env.APP_PASSWORD!;
-  if (cached?.password !== password) cached = { password, key: scryptSync(password, 'meeting-prep-session', 32) };
+  const secret = sessionSecret();
+  if (cached?.password !== password || cached.secret !== secret) {
+    cached = { password, secret, key: scryptSync(password, secret, 32) };
+  }
   return cached.key;
 }
 
@@ -55,5 +69,8 @@ export function login(request: Request, password: string): Response {
   });
 }
 
-export const logout = (request: Request) =>
-  Response.json({ data: null }, { status: 201, headers: { 'Set-Cookie': cookie(request, '', 0) } });
+/** There is one account, so signing out ends every session, copies of the cookie included. */
+export function logout(request: Request): Response {
+  getDb().prepare("DELETE FROM connections WHERE provider = 'session'").run();
+  return Response.json({ data: null }, { status: 201, headers: { 'Set-Cookie': cookie(request, '', 0) } });
+}

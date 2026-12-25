@@ -1,3 +1,4 @@
+import { findVideoLink } from './links';
 import { isTimeZone } from './time';
 
 export interface IcsEvent {
@@ -19,7 +20,7 @@ const unescape = (value: string) => value.replace(/\\([\\;,nN])/g, (_, c: string
 
 /** `NAME;PARAM="a:b";OTHER=c:value` — colons inside quoted parameters are not the separator. */
 function parseLine(line: string) {
-  const match = line.match(/^([A-Za-z0-9-]+)((?:;[^=;:]+=(?:"[^"]*"|[^;:]*))*):(.*)$/);
+  const match = line.match(/^([A-Za-z0-9-]+)((?:;[^=;:]+=(?:"[^"]*"|(?:[^;:"][^;:]*)?))*):(.*)$/);
   if (!match) return null;
   const params: Record<string, string> = {};
   for (const [, key, quoted, plain] of match[2].matchAll(/;([^=;:]+)=(?:"([^"]*)"|([^;:]*))/g)) {
@@ -46,8 +47,6 @@ const durationMinutes = (value: string) => {
   const m = value.match(/^P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:\d+S)?)?$/);
   return m ? (+(m[1] ?? 0) * 7 + +(m[2] ?? 0)) * 1440 + +(m[3] ?? 0) * 60 + +(m[4] ?? 0) : 0;
 };
-
-const VIDEO_LINK = /https:\/\/[^\s<>"]*(?:zoom\.us|meet\.google\.com|teams\.microsoft\.com|teams\.live\.com|webex\.com)\/[^\s<>"]*/i;
 
 export function parseIcs(content: string): IcsEvent[] {
   const lines = content.replace(/\r?\n[ \t]/g, '').split(/\r?\n/);
@@ -80,7 +79,7 @@ export function parseIcs(content: string): IcsEvent[] {
           durationMinutes: length > 0 ? Math.min(1440, Math.max(5, Math.round(length))) : 30,
           description,
           location,
-          videoUrl: `${url} ${location} ${description}`.match(VIDEO_LINK)?.[0] ?? '',
+          videoUrl: findVideoLink(`${url} ${location} ${description}`),
           recurring: Boolean(first('RRULE')),
           ...(first('STATUS')?.value.toUpperCase() === 'CANCELLED' && { cancelled: true }),
           attendees: props

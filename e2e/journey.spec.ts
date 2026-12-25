@@ -156,6 +156,8 @@ test('the calendar names the zone of a meeting set elsewhere', async () => {
 test('adding a name that already exists selects that person', async () => {
   await page.goto('/meetings/new');
   await expect(page.getByRole('checkbox', { name: 'Sample Person' })).toBeVisible();
+  // The address tells one record from another with the same name.
+  await expect(page.getByRole('checkbox', { name: /Sample Person.*sample@example\.com/ })).toBeVisible();
   const before = await page.getByRole('checkbox').count();
   await page.getByLabel('New participant name').fill('  sample person ');
   await page.getByRole('button', { name: 'Add person' }).click();

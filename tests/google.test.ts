@@ -6,7 +6,7 @@ import { startFakeGoogle } from './fake-google.mjs';
 import { call } from './helpers';
 
 interface Sent { method: string; path: string; body: string }
-let fake: { url: string; close: () => void; state: { requests: Sent[]; events: object[]; expired: boolean; deleted: boolean } };
+let fake: { url: string; close: () => void; state: { requests: Sent[]; events: object[]; expired: boolean; deleted: boolean; revokeFails?: boolean } };
 beforeAll(async () => {
   fake = await startFakeGoogle();
   Object.assign(process.env, { GOOGLE_CLIENT_ID: 'client', GOOGLE_CLIENT_SECRET: 'secret', GOOGLE_BASE_URL: fake.url });
@@ -19,7 +19,7 @@ afterAll(() => {
 });
 beforeEach(() => {
   setDb(openDatabase(':memory:'));
-  Object.assign(fake.state, { requests: [], events: [], expired: false, deleted: false });
+  Object.assign(fake.state, { requests: [], events: [], expired: false, deleted: false, revokeFails: false });
 });
 
 const get = (path: string) => handleApi(new Request(`http://localhost:3000/api/${path}`, { headers: { host: 'localhost:3000' } }));
@@ -55,6 +55,29 @@ describe('Google sign in', () => {
     expect(await connected()).toBe(false);
   });
 
+  it('says when Google did not confirm that access was revoked', async () => {
+    await connect();
+    expect((await call('POST', 'google/disconnect', {})).data).toEqual({ revoked: true });
+    await connect();
+    fake.state.revokeFails = true;
+    expect((await call('POST', 'google/disconnect', {})).data).toEqual({ revoked: false });
+    expect(await connected()).toBe(false);
+  });
+
+  it('refuses to start a sign-in for another website', async () => {
+    const response = await handleApi(new Request('http://localhost:3000/api/google/connect', {
+      headers: { host: 'localhost:3000', 'sec-fetch-site': 'cross-site' },
+    }));
+    expect(response.status).toBe(403);
+  });
+
+  it('keeps only the newest sign-ins in progress', async () => {
+    const start = async () => new URL((await get('google/connect')).headers.get('location')!).searchParams.get('state');
+    const first = await start();
+    for (let i = 0; i < 20; i++) await start();
+    expect((await get(`google/callback?code=abc&state=${first}`)).headers.get('location')).toContain('google=failed');
+  });
+
   it('forgets the grant on disconnect or when Google has revoked it', async () => {
     await connect();
     await call('POST', 'google/disconnect', {});
@@ -77,6 +100,14 @@ describe('Google actions', () => {
     expect((await call('POST', 'google/calendar/import', {})).data).toMatchObject({ created: 1 });
     expect((await call('POST', 'google/calendar/import', {})).data).toMatchObject({ created: 0, skipped: 1 });
     expect((await call<MeetingDetail>('GET', 'meetings/1')).data).toMatchObject({ time: '10:00', timezone: 'Europe/Paris', durationMinutes: 60 });
+  });
+
+  it('imports a description full of unclosed tags without stalling', async () => {
+    await connect();
+    fake.state.events = [{ id: 'g1', description: '<'.repeat(100_000), start: { dateTime: '2030-02-01T10:00:00Z' } }];
+    const started = performance.now();
+    await call('POST', 'google/calendar/import', {});
+    expect(performance.now() - started).toBeLessThan(1000);
   });
 
   it('imports every page of a busy calendar', async () => {

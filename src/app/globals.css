@@ -109,8 +109,8 @@ fieldset { border: 0; border-top: 1px solid var(--line); padding: 1rem 0; margin
 fieldset.bare { border: 0; padding: 0; margin: 0; min-width: 0; }
 fieldset.bare.card { border: 1px solid var(--line); padding: 1.1rem 1.25rem; margin-bottom: 1rem; max-width: none; }
 .checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: .35rem; margin-bottom: .75rem; }
-.checks label { display: flex; gap: .5rem; align-items: center; }
-.checks small { color: var(--muted); }
+.checks label { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 .5rem; align-content: start; align-items: center; overflow-wrap: anywhere; }
+.checks small { grid-column: 2; color: var(--muted); }
 
 .row { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
 .page-head, .section-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 1rem; margin-bottom: 1rem; }

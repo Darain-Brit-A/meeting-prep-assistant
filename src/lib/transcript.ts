@@ -12,7 +12,7 @@ export function plainTranscript(content: string): string {
       const at = lines.findIndex((line) => TIMING.test(line));
       return at < 0 ? [] : lines.slice(at + 1);
     })
-    .map((line) => line.replace(/<v(?:\.[^\s>]*)?\s+([^>]+)>/g, '$1: ').replace(/<[^>]+>/g, '').trim())
+    .map((line) => line.replace(/<v(?:\.[^\s<>]*)?\s+([^\s<>][^<>]*)>/g, '$1: ').replace(/<[^<>]+>/g, '').trim())
     .filter(Boolean)
     .join('\n');
 }
